@@ -84,7 +84,7 @@ Pokémon Automation's repository has workflows of its own: `cpp-ci-serial-progra
 
 ## 6. Releases and versions
 
-- Every push to `main` that passes its tests makes a **pre-release** with the tag `v0.2.0.N`, named "AIPlaysAll - V 0.2.0.N", with `AIPlaysAll-Windows.zip` and its SHA-256 in the text. The pictures of the interface test stay in the run's artifact.
+- Every push to `main` that passes its tests makes a **pre-release** with the tag `v0.3.0.N`, named "AIPlaysAll - V 0.3.0.N" (the version of `VERSION.txt`, see the next point), with `AIPlaysAll-Windows.zip` and its SHA-256 in the text. The pictures of the interface test stay in the run's artifact.
 - **The version and the build.** A build is `<version>.0.N`: the version (`0.3`) is the one line of the file [`VERSION.txt`](VERSION.txt), raised by hand when a milestone of [MILESTONES.md](MILESTONES.md) is reached; N is the highest N of the tags `v<version>.0.N` in the repository plus one, and the first build of a version is `.1`. The job "number" refuses a `VERSION.txt` lower than one that has builds. The job "number" makes that tag before the build starts, so two builds can never take the same number (a taken tag: it tries the next one), and the job "unreserve" deletes it again when the build is not published. The series `0.1.0` ran from `0.1.0.0` to `0.1.0.10`, `0.2.0` from `0.2.0.0` to `0.2.0.173` (the version was then a fixed line of the workflow); build `0.2.0.0` is the one with the whole of the Pokémon GO bot (GO Battle League, the teams) in the programs of the phone. The program shows it as its build ("AIPlaysAll (build 0.3.0.3)") and compares versions by their four numbers.
   Never delete the newest release: the next build would take its number again. (In a repository that was **imported**, the tags come along but not the releases: a build would get a number whose tag exists already, and its release would be tied to the old commit. That is what happened to build 100 of MajorLOL/arduino-source on 26 November 2026, after its release had been deleted.)
 - The builds before the versions are numbered: up to 102 in MajorLOL/arduino-source, and 103 and 104 here. They do not count for the version.
@@ -109,8 +109,8 @@ The first build in a new repository has an empty cache and takes about 35 minute
 ## 8. The first run, as a list
 
 1. Push `main` (section 1). The workflow starts by itself.
-2. Open Actions → "AIPlaysAll - Windows build". The steps "Build", "Interface test", "Intro test", "Tutorial film test", "Language test", "Setup test" and "Installations test" must be green. In the log of the setup test and the interface test, the pictures are in the log as text between `PP-PREVIEW-BEGIN` and `PP-PREVIEW-END` (base64 of a JPEG), to look at without downloading the artifact.
-3. Releases: a pre-release "AIPlaysAll - V 0.2.0.0" (or the next version) with the zip.
+2. Open Actions → "AIPlaysAll - Windows build". The step "Build" and every test step after it ("Interface test" to "Crash test", "Mobile test" and "Pokemon Automation's tests") must be green; "Summary of the tests" lists them. In the log of the setup test and the interface test, the pictures are in the log as text between `PP-PREVIEW-BEGIN` and `PP-PREVIEW-END` (base64 of a JPEG), to look at without downloading the artifact.
+3. Releases: a pre-release "AIPlaysAll - V 0.3.0.1" (the version of `VERSION.txt`, or the next build of it) with the zip.
 4. Set the branch rule of section 3 now that the check `build` exists.
 5. Download the zip, compare its SHA-256 with the text of the release, unzip, run `AIPlaysAll.exe`.
 6. Open Settings → Claude in the program, enter the key and the token (section 4), and ask a question about a program.

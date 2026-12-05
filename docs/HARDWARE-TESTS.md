@@ -19,7 +19,8 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **1.3 Wait times fitted to the computer.** Do: start any Switch program and let it run a few minutes; run the self-test again. Expect: the log at the start gives the measured picture (fps, age, resolution) and a wait-time factor between 1 and 3; the self-test check "Speed of the computer and the picture" gives advice that fits your PC. `AIPlaysAll-WaitTimes.json` appears in the settings folder.
 - [ ] **1.4 Setup skips the board.** Do: on a fresh install with the board already flashed and plugged in, start the setup and pick Switch or Switch 2. Expect: the setup finds the board and goes straight past the board steps.
 - [ ] **1.5 Input Timing Test** (FRLG, Switch). Do: in FireRed or LeafGreen, stand in the overworld and run *Pokémon FRLG > Input Timing Test*. Expect: it opens and closes the start menu a few hundred times and ends with the delay of the picture in ms (median and spread). Send us the numbers and your card.
-- [ ] **1.6 Capture Card Calibration** (only once PR #275 is in a build). Do: Switch on the user-icon "Edit Background" color picker, run *Nintendo Switch > Developer Tools > Capture Card Calibration*. Expect: it walks both color pages and names your card's color profile (or prints a 3x4 transform). Send us the log lines.
+- [ ] **1.6 Capture Card Calibration** (developer mode only; for everyone the button *Check colors* on the picture of the programs page does the same check). Do: Switch on the user-icon "Edit Background" color picker, run *Nintendo Switch > Developer Tools > Capture Card Calibration*. Expect: it walks both color pages and names your card's color profile (or prints a 3x4 transform). Send us the log lines.
+- [ ] **1.7 Run health.** Do: let any program run for an hour or more. Expect: every 10 minutes a log line with the memory, the CPU, the threads and the card's fps; the line next to *Output log* stays quiet (not orange) on a computer that keeps up, and *Copy for Claude* has a block "Run health". Send us that block.
 
 ## 2. Switch programs
 
@@ -34,6 +35,9 @@ Only test what you have. One item done well helps more than ten done in a hurry.
 - [ ] **2.9 Animal Crossing NH, Wish on stars / Craft in bulk.** Do: run *Wish on stars* outside on a night with shooting stars; *Craft in bulk* at a workbench. Expect: a wish on each star; the same recipe crafted until the materials run out.
 - [ ] **2.10 Box Reader** (modded Switch with sys-botbase 3 only). Do: in Scarlet/Violet or Legends: Z-A, run *Box Reader (modded Switch only)*. Expect: every box listed (species, nickname, level, shiny) and matching the game.
 - [ ] **2.11 Legends: Arceus Seed Finder.** Do: give it the EC, PID and IVs of a wild Pokémon (typed in, or read over sys-botbase). Expect: a seed in about half a minute, and shiny rolls that match what you see in the game.
+- [ ] **2.12 FRLG Starter RNG, Find the target myself.** Do: turn on *Find the target myself*, give your TID and the SID list of SID Helper, and run it. Expect: it picks a target, and after a starter that is not shiny the log says which SIDs are ruled out (*SIDs Ruled Out*) and it picks the next; it stops at a shiny or when no SID is left.
+- [ ] **2.13 FRLG shiny hunts, Encounters per Species.** Do: in Shiny Hunt Overworld, Fishing or Sweet Scent, set the game language under *Encounters per Species* and run it. Expect: *Seen this run* on the page and the log count each species that appears, and the names match the game.
+- [ ] **2.14 FRLG AI Plays in another language** (Spanish, French, German or Italian game). Do: leave *Game language* on *Automatic* and start AI Plays in the overworld. Expect: it presses START and B once at the start and the log names your game's language; Claude is not let through a menu it may not use (for example the PC's release).
 
 ## 3. FireRed and LeafGreen on mGBA (no Switch needed)
 

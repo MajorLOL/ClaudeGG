@@ -12,9 +12,9 @@ The roadmap is split into one file per section, so that each part can be read (a
 | [2. Can the AutoStory match a speedrunner?](docs/roadmap/02-autostory-vs-speedrunners.md) | how fast the FRLG AutoStory is next to a speedrunner, and what makes it slower |
 | [3. What could be added](docs/roadmap/03-what-could-be-added.md) | the table of ideas and their status (other consoles, AutoStory, shiny signs, ...) |
 | [A phone as a console: the plan](docs/roadmap/03b-phone-as-console.md) | the plan for the phone: Pokémon GO bot, Raspberry Pi agent, the C++ port |
-| [4. What could be modernized or replaced](docs/roadmap/04-modernize-or-replace.md) | what could be modernized, and what each button of the setup-style window does |
+| [4. What could be modernized or replaced](docs/roadmap/04-modernize-or-replace.md) | what could be modernized: Qt, the interface, the tests |
 | [5. Keeping up with Pokémon Automation](docs/roadmap/05-keeping-up-with-upstream.md) | how Pokémon Automation's changes are taken |
-| [6. What people ask for, and what builds 4 and 5 have of it (experimental)](docs/roadmap/06-what-people-ask-for.md) | requests from Pokémon Automation's tracker and other bots, and the Box Namer |
+| [6. What people ask for, and what AIPlaysAll has of it (experimental)](docs/roadmap/06-what-people-ask-for.md) | requests from Pokémon Automation's tracker and other bots, and the Box Namer |
 | [7. Can a program of our own beat the world records?](docs/roadmap/07-world-records.md) | can a program of our own beat the world records; what the test runs tell |
-| [8. Claude in the program (build 13)](docs/roadmap/08-claude-in-the-program.md) | the Claude panel and AI Plays |
+| [8. Claude in the program](docs/roadmap/08-claude-in-the-program.md) | the Claude panel and AI Plays |
 | [Sources](docs/roadmap/sources.md) | the links the roadmap is based on |

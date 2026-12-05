@@ -1,6 +1,6 @@
 Part of the [AIPlaysAll roadmap](../../ROADMAP.md).
 
-## 6. What people ask for, and what builds 4 and 5 have of it (experimental)
+## 6. What people ask for, and what AIPlaysAll has of it (experimental)
 
 Where the requests come from: Pokémon Automation's request tracker ([ComputerControl issues](https://github.com/PokemonAutomation/ComputerControl/issues), 53 open on 12 November 2026), its own plan for an FRLG AutoStory ([Arduino-Source #1827](https://github.com/PokemonAutomation/Arduino-Source/issues/1827)), and what [pokebot-gen3](https://github.com/hanzi/pokebot-gen3/blob/main/wiki/Readme.md) (for emulators) offers that Pokémon Automation's FRLG list does not.
 
