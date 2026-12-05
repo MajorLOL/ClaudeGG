@@ -679,3 +679,7 @@ Not counted in the table above. Taken from dayfine's fork (MIT); see [mGBA/READM
 - M `SerialPrograms/Source/CommonFramework/VideoPipeline/VideoSourceOption.cpp`, `VideoSourceOption.h`, `VideoSession.cpp`, `VideoSession.h`, `UI/VideoSourceSelectorWidget.cpp`
 - M `SerialPrograms/Source/CommonFramework/AudioPipeline/AudioOption.cpp`, `AudioOption.h`, `AudioSession.cpp`
 - M `SerialPrograms/Source/CommonTools/StartupChecks/StartProgramChecks.cpp`
+
+## Start with no controller says that none is chosen, not "Incompatible Controller (none)" (5 December 2026)
+
+- M `SerialPrograms/Source/Controllers/Controller.cpp`
