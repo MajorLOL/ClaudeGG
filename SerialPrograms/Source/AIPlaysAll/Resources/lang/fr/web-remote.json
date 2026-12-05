@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Page de suivi dans le navigateur :</b><br>Une page avec l'image de chaque console et le journal, où tu ouvres un programme, le démarres et l'arrêtes, aussi depuis un téléphone ou un autre ordinateur (Windows, Linux et macOS). Son adresse, avec le jeton, apparaît dans le journal à son démarrage : http://127.0.0.1:port/?t=jeton.",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>Page de suivi, mot de passe :</b><br>Connecte-toi sur http://cet-ordinateur:port/login avec ce mot de passe au lieu de la longue adresse. Vide : seule l'adresse avec le jeton fonctionne. Après cinq mauvais mots de passe, cet appareil doit attendre une minute.",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "La connexion par mot de passe est désactivée. Ouvre l'adresse avec le jeton qu'AIPlaysAll affiche dans son journal, ou définis un mot de passe dans les paramètres (Page de suivi, mot de passe).",
+ "Open a program": "Ouvrir un programme",
+ "Open": "Ouvrir",
+ "Opening...": "Ouverture...",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "La liste des programmes n'est pas encore là. La fenêtre d'AIPlaysAll est-elle ouverte ?",
+ "That did not work:": "Cela n'a pas marché :",
+ "AIPlaysAll: sign in": "AIPlaysAll : connexion",
+ "Sign in": "Se connecter",
+ "Wrong password.": "Mot de passe incorrect.",
+ "Too many wrong passwords. Wait a minute and try again.": "Trop de mauvais mots de passe. Attends une minute et réessaie."
+}

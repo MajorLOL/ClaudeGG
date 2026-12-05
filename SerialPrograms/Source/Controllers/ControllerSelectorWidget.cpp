@@ -4,6 +4,7 @@
  *
  */
 
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QHBoxLayout>
 #include <QCheckBox>

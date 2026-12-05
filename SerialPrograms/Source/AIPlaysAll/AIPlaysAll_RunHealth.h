@@ -151,7 +151,6 @@ private:
     std::vector<std::string> m_runs;    //  "17:46 FRLG AutoStory"
     std::vector<Row> m_rows;
     Row m_row;
-    int m_row_count = 0;
 };
 
 

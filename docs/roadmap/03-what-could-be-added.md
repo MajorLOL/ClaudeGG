@@ -46,7 +46,7 @@ Each idea in one row: what it is, how far it is, and what is next. **Experimenta
 | What | Status and next step | Size |
 |---|---|---|
 | **A Twitch stream in which the chat plays along** | **Started, experimental, not tried on a stream.** The chat votes on a detour (`!detour <idea>`) that AI Plays carries out for at most 10 minutes; also the shiny alarm, speedrun mode, mystery box, chaos coins with bets, the rescue mission, a hall of fame, and what Claude may not do in FRLG. OBS and Twitch panels with Steps and Debug, **Prepare everything**, the phone straight into OBS, and a stream without OBS. All in [STREAMING.md](../STREAMING.md). Next: a real stream with the HD60 X, and the stream without OBS measured against OBS. | Medium |
-| **A watch page in the browser** for every run | **Done, experimental**: setting *Watch page in the browser* opens `http://127.0.0.1:8770/` with the picture, the log and Stop. | - |
+| **A watch page in the browser** for every run | **Done, experimental**: setting *Watch page in the browser* opens `http://127.0.0.1:8770/` with the picture, the log and Stop. Since 5 December 2026 also Open and Start, and a sign-in with a password on `/login`. **Linux and macOS builds** (experimental, built and tested without a screen): [docs/LINUX-MAC.md](../LINUX-MAC.md). | - |
 | **A status page for the phone** | **Done** (issue #13): the agent serves it at `/` and `/status`. | - |
 
 Left out on purpose: automating online battles on the Switch (Pokémon Champions is built around them), because that is unfair to the people on the other side. The one exception is the GO Battle League program of the phone (see [A phone as a console](03b-phone-as-console.md)).

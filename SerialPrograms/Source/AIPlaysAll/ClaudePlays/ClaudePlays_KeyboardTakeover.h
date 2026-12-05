@@ -52,7 +52,7 @@ private:
 
 //  While a session runs: the user's keys take the controller. The program
 //  gives takeover() to its host (Host::takeover()) and to its console.
-class KeyboardTakeover : private GameConsole::ConsoleSystemSession::Listener{
+class KeyboardTakeover final : private GameConsole::ConsoleSystemSession::Listener{
 public:
     //  "open_keyboard": the program does not let the keyboard work the
     //  controller while it runs (the AutoStory): it does until this ends.

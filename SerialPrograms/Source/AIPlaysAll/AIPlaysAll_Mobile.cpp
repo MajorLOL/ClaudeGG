@@ -653,7 +653,7 @@ int run_askpass(){
 
 QString fetch_pi_token(const QString& host, const QString& user, const QString& password, QString& error){
     QString address = host.trimmed();
-    const int colon = address.lastIndexOf(':');
+    const int colon = (int)address.lastIndexOf(':');
     if (colon > 0 && !address.contains("]") && address.count(':') == 1){
         address = address.left(colon);
     }

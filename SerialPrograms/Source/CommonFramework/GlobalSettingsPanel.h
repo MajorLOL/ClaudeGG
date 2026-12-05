@@ -160,6 +160,7 @@ public:
     BooleanCheckBoxOption WATCH_HOME_NETWORK;
     SimpleIntegerOption<uint16_t> WATCH_PORT;
     StringOption WATCH_TOKEN;
+    StringOption WATCH_PASSWORD;
 
     ButtonOption OPEN_BASE_FOLDER_BUTTON;
     StringOption STATS_FILE;

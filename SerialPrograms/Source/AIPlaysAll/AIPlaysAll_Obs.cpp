@@ -2092,7 +2092,7 @@ namespace{
 //  A name of a device as OBS lists it ("Game Capture HD60 X"; its id is that
 //  name, a ':' and the path of the device).
 QString device_name(const QString& id_or_name){
-    const int colon = id_or_name.indexOf(':');
+    const int colon = (int)id_or_name.indexOf(':');
     return colon < 0 ? id_or_name : id_or_name.left(colon);
 }
 //  "wanted" (a piece of the name), or else a capture card that AIPlaysAll

@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Página de seguimiento en el navegador:</b><br>Una página con la imagen de cada consola y el registro, donde abres un programa, lo inicias y lo detienes, también desde un teléfono u otro ordenador (Windows, Linux y macOS). Su dirección, con el token, aparece en el registro al iniciarse: http://127.0.0.1:puerto/?t=token.",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>Página de seguimiento, contraseña:</b><br>Inicia sesión en http://este-ordenador:puerto/login con esta contraseña en lugar de la dirección larga. Vacío: solo funciona la dirección con el token. Tras cinco contraseñas incorrectas, ese dispositivo debe esperar un minuto.",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "Iniciar sesión con contraseña está desactivado. Abre la dirección con el token que AIPlaysAll muestra en su registro, o pon una contraseña en los ajustes (Página de seguimiento, contraseña).",
+ "Open a program": "Abrir un programa",
+ "Open": "Abrir",
+ "Opening...": "Abriendo...",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "La lista de programas aún no está. ¿Está abierta la ventana de AIPlaysAll?",
+ "That did not work:": "No ha funcionado:",
+ "AIPlaysAll: sign in": "AIPlaysAll: iniciar sesión",
+ "Sign in": "Iniciar sesión",
+ "Wrong password.": "Contraseña incorrecta.",
+ "Too many wrong passwords. Wait a minute and try again.": "Demasiadas contraseñas incorrectas. Espera un minuto y vuelve a intentarlo."
+}

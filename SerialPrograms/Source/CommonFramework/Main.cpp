@@ -6,6 +6,7 @@
 //#include <QTextStream>
 #include <QApplication>
 #include <QFileInfo>
+#include <QLibraryInfo>
 #include <QTimer>
 #include <QQuickWidget>
 #include "Common/Cpp/Logging/LastLogTracker.h"
@@ -857,8 +858,25 @@ int main(int argc, char *argv[]){
     // Qt multimedia, default to gstreamer to prevent flickering
     // Easier than the alternative which is compiling qt6multimedia with QT_DEFAULT_MEDIA_BACKEND
     // See: https://doc.qt.io/qt-6.5/qtmultimedia-index.html
+    //  AIPlaysAll: only when Qt has that backend. Qt's own builds (aqtinstall,
+    //  and so the AppImage) ship only the FFmpeg backend on Linux; forcing
+    //  gstreamer there left no media player at all (no films, no sound).
     if (qEnvironmentVariableIsEmpty("QT_MEDIA_BACKEND")){
-        qputenv("QT_MEDIA_BACKEND", "gstreamer");
+        QStringList folders{QLibraryInfo::path(QLibraryInfo::PluginsPath)};
+        for (const QString& folder : qEnvironmentVariable("QT_PLUGIN_PATH").split(':', Qt::SkipEmptyParts)){
+            folders.append(folder);
+        }
+        const QString exe_folder = QFileInfo(QStringLiteral("/proc/self/exe")).canonicalPath();
+        if (!exe_folder.isEmpty()){
+            folders.append(exe_folder + "/plugins");
+            folders.append(exe_folder + "/../plugins");
+        }
+        for (const QString& folder : folders){
+            if (QFileInfo::exists(folder + "/multimedia/libgstreamermediaplugin.so")){
+                qputenv("QT_MEDIA_BACKEND", "gstreamer");
+                break;
+            }
+        }
     }
 #endif
 

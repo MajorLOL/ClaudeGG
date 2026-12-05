@@ -153,7 +153,7 @@ bool has(const Lines& lines, const QString& word, double threshold = 0.8){
     return false;
 }
 
-bool contains_text(const char* const* list, size_t count, const QString& what){
+[[maybe_unused]] bool contains_text(const char* const* list, size_t count, const QString& what){
     for (size_t c = 0; c < count; c++){
         if (what == QLatin1String(list[c])){
             return true;

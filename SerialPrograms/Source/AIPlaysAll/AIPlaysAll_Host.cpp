@@ -654,7 +654,7 @@ int run_host(QApplication& application){
 
 namespace{
 
-QImage grab_window(const QWidget& window){
+[[maybe_unused]] QImage grab_window(const QWidget& window){
     QScreen* screen = window.screen();
     if (screen == nullptr){
         return QImage();
@@ -663,7 +663,7 @@ QImage grab_window(const QWidget& window){
     return screen->grabWindow(0, origin.x(), origin.y(), window.width(), window.height()).toImage();
 }
 
-bool is_red(const QImage& picture, int x, int y){
+[[maybe_unused]] bool is_red(const QImage& picture, int x, int y){
     if (picture.isNull()){
         return false;
     }
@@ -672,7 +672,7 @@ bool is_red(const QImage& picture, int x, int y){
 }
 
 //  Is there anything to see in it (not one colour)?
-bool has_content(const QImage& picture){
+[[maybe_unused]] bool has_content(const QImage& picture){
     if (picture.isNull()){
         return false;
     }
@@ -705,6 +705,9 @@ int run_host_test(QApplication& application, const QString& folder){
     auto note = [&](const QString& what){
         report << "        " + what;
     };
+    //  Not on every system (the test is for Windows).
+    (void)check;
+    (void)note;
     auto finish = [&]() -> int{
         if (!folder.isEmpty()){
             QDir().mkpath(folder);

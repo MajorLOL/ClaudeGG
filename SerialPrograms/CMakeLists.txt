@@ -246,7 +246,9 @@ if (APPLE)
     set_target_properties(SerialPrograms PROPERTIES
         BUNDLE True
         MACOSX_BUNDLE_GUI_IDENTIFIER PokemonAutomation.SerialPrograms
-        MACOSX_BUNDLE_BUNDLE_NAME SerialPrograms
+        # AIPlaysAll: the name the Finder and the Dock show. The binary inside
+        # keeps its name (its settings folder depends on it).
+        MACOSX_BUNDLE_BUNDLE_NAME AIPlaysAll
         MACOSX_BUNDLE_BUNDLE_VERSION "0.1"
         MACOSX_BUNDLE_SHORT_VERSION_STRING "0.1"
         MACOSX_BUNDLE_ICON_FILE "icon.icns"
@@ -257,13 +259,11 @@ if (APPLE)
 else()
     add_executable(SerialPrograms WIN32 ${EXECUTABLE_SOURCES})
     target_sources(SerialPrograms PRIVATE ../IconResource/IconResource.rc)
-    if (WIN32)
-        # The program's file is AIPlaysAll.exe (SerialPrograms.exe until build 97);
-        # its log (AIPlaysAll.log) and settings (AIPlaysAll-Settings.json) are named
-        # after it. The target keeps its name, so that the rest of the build
-        # does not change.
-        set_target_properties(SerialPrograms PROPERTIES OUTPUT_NAME "AIPlaysAll")
-    endif()
+    # The program's file is AIPlaysAll.exe (SerialPrograms.exe until build 97),
+    # and AIPlaysAll on Linux; its log (AIPlaysAll.log) and settings
+    # (AIPlaysAll-Settings.json) are named after it. The target keeps its name,
+    # so that the rest of the build does not change.
+    set_target_properties(SerialPrograms PROPERTIES OUTPUT_NAME "AIPlaysAll")
 endif()
 
 target_link_libraries(

@@ -49,6 +49,11 @@ namespace{
 //  the same name is taken, and QJsonObject sorts its keys
 //  ---------------------------------------------------------------------
 
+//  A member of an object: its own struct (std::pair of a type that is not
+//  complete yet does not compile with every standard library: clang with
+//  libstdc++).
+struct JsonMember;
+
 struct Json{
     enum Type{Null, Bool, Number, String, Array, Object};
     Type type = Null;
@@ -56,17 +61,24 @@ struct Json{
     double number = 0;
     QString string;
     std::vector<Json> array;
-    std::vector<std::pair<QString, Json>> object;
+    std::vector<JsonMember> object;
 
-    const Json* get(const QString& key) const{
-        for (const std::pair<QString, Json>& item : object){
-            if (item.first == key){
-                return &item.second;
-            }
-        }
-        return nullptr;
-    }
+    const Json* get(const QString& key) const;
 };
+
+struct JsonMember{
+    QString first;
+    Json second;
+};
+
+const Json* Json::get(const QString& key) const{
+    for (const JsonMember& item : object){
+        if (item.first == key){
+            return &item.second;
+        }
+    }
+    return nullptr;
+}
 
 class JsonReader{
 public:
@@ -167,7 +179,7 @@ private:
                 if (!value(item)){
                     return false;
                 }
-                out.object.emplace_back(key, std::move(item));
+                out.object.push_back(JsonMember{key, std::move(item)});
                 skip();
                 if (m_at >= m_text.size()){
                     return false;
@@ -304,7 +316,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         error = "battle_data.json has no types, moves, mons or cpm";
         return false;
     }
-    for (const std::pair<QString, Json>& item : types->object){
+    for (const JsonMember& item : types->object){
         const Json& row = item.second;
         if (row.array.size() != 3){
             error = "battle_data.json: a type is not (resists, weak, immune)";
@@ -312,7 +324,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         }
         data.types.insert(item.first, TypeRow{strings_of(row.array[0]), strings_of(row.array[1]), strings_of(row.array[2])});
     }
-    for (const std::pair<QString, Json>& item : moves->object){
+    for (const JsonMember& item : moves->object){
         const Json& row = item.second;
         if (row.array.size() != 6){
             error = "battle_data.json: a move is not (name, type, power, energy, gain, turns)";
@@ -329,7 +341,7 @@ bool fill_data(const Json& root, Data& data, QString& error){
         data.move_index.insert(move.id, (int)data.moves.size());
         data.moves.push_back(move);
     }
-    for (const std::pair<QString, Json>& item : mons->object){
+    for (const JsonMember& item : mons->object){
         const Json& row = item.second;
         if (row.array.size() != 9 || row.array[7].array.size() != 4){
             error = "battle_data.json: a species is not what it should be";
@@ -359,9 +371,9 @@ bool fill_data(const Json& root, Data& data, QString& error){
         return false;
     }
     if (const Json* sets = root.get("sets")){
-        for (const std::pair<QString, Json>& cap : sets->object){
+        for (const JsonMember& cap : sets->object){
             QHash<QString, QStringList> by_species;
-            for (const std::pair<QString, Json>& species : cap.second.object){
+            for (const JsonMember& species : cap.second.object){
                 by_species.insert(species.first, strings_of(species.second));
             }
             data.sets.insert(cap.first, by_species);

@@ -206,7 +206,8 @@ GlobalSettings::GlobalSettings()
     )
     , WATCH_PAGE(
         "<b>Watch page in the browser:</b><br>"
-        "A page with the picture of each console, the log and a Stop button of the programs that run. "
+        "A page with the picture of each console and the log, where you open a program, start it and stop it, "
+        "from a phone or another computer too (Windows, Linux and macOS). "
         "Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.",
         LockMode::UNLOCK_WHILE_RUNNING,
         false
@@ -226,6 +227,13 @@ GlobalSettings::GlobalSettings()
     , WATCH_TOKEN(
         true,
         "<b>Watch page, token:</b><br>The password in the page's address. Made when the page is first turned on; empty it for a new one.",
+        LockMode::UNLOCK_WHILE_RUNNING,
+        "", ""
+    )
+    , WATCH_PASSWORD(
+        true,
+        "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. "
+        "Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.",
         LockMode::UNLOCK_WHILE_RUNNING,
         "", ""
     )
@@ -404,6 +412,7 @@ GlobalSettings::GlobalSettings()
     PA_ADD_OPTION(WATCH_HOME_NETWORK);
     PA_ADD_OPTION(WATCH_PORT);
     PA_ADD_OPTION(WATCH_TOKEN);
+    PA_ADD_OPTION(WATCH_PASSWORD);
     PA_ADD_OPTION(OPEN_BASE_FOLDER_BUTTON);
     PA_ADD_OPTION(CHECK_FOR_UPDATES);
     PA_ADD_OPTION(STATS_FILE);

@@ -204,8 +204,8 @@ QString probe_keys_file(qint64 pid){
 namespace{
 
 quintptr g_parent = 0;
-QWindow* g_foreign = nullptr;
-QTimer* g_fit_timer = nullptr;
+[[maybe_unused]] QWindow* g_foreign = nullptr;
+[[maybe_unused]] QTimer* g_fit_timer = nullptr;
 std::vector<QPointer<QWidget>> g_windows;
 
 
@@ -383,7 +383,7 @@ void attach_keyboard_to_parent(){
 }
 #else
 namespace{
-void attach_keyboard_to_parent(){}
+[[maybe_unused]] void attach_keyboard_to_parent(){}
 }
 #endif
 
@@ -1139,7 +1139,7 @@ int run_embed_probe(QApplication& application){
 
 namespace{
 
-void wait_for(int msec){
+[[maybe_unused]] void wait_for(int msec){
     QEventLoop loop;
     QTimer::singleShot(msec, &loop, &QEventLoop::quit);
     loop.exec();
@@ -1354,6 +1354,7 @@ int run_embed_test(QApplication& application, const QString& folder){
             logger.log("Embedding test: FAILED: " + what.toStdString(), COLOR_RED);
         }
     };
+    (void)check;
     auto finish = [&]() -> int{
         if (!folder.isEmpty()){
             QDir().mkpath(folder);

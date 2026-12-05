@@ -165,7 +165,7 @@ private:
     void drop(const std::shared_ptr<Connection>& connection);
 
 private:
-    McpBackend& m_backend;
+    [[maybe_unused]] McpBackend& m_backend;
     McpProtocol m_protocol;
     const std::string m_token;
     std::unique_ptr<QTcpServer> m_server;

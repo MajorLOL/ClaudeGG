@@ -721,6 +721,12 @@ void Fight::buttons_swapped(int mon_pos){
 }
 
 //  The texts under the buttons were read: which move is on which button.
+//  (GCC's -O3 sees std::optional<QString> in an array as maybe uninitialized,
+//  a known false warning: off for this function on GCC.)
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
+#endif
 void Fight::set_buttons(const QString& left, const QString& right){
     label_tries++;
     QStringList ids;
@@ -774,6 +780,9 @@ void Fight::set_buttons(const QString& left, const QString& right){
         log("fight: the moves under the buttons were not read ('" + left + "' / '" + right + "') - party order");
     }
 }
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 //  Which of our charged moves is named in a text (a hint like 'Super effective' may stand next to the
 //  name, and a letter may be misread).

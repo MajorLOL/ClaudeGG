@@ -1416,6 +1416,46 @@ void MainWindow::make_app_view(bool test){
     //  AIPlaysAll: the watch page in the browser, if it is turned on.
     if (!test){
         AIPlaysAll::start_watch_service();
+        //  What the page may open: the games and programs of the lists, and
+        //  opening one as a click on it does (the page then starts it).
+        AIPlaysAll::WatchOpener opener;
+        opener.catalog = [this]{
+            std::vector<AIPlaysAll::HomeGame> games;
+            std::vector<AIPlaysAll::HomeProgram> programs;
+            m_program_list->describe(games, programs);
+            std::vector<AIPlaysAll::WatchSource::Game> list;
+            for (const AIPlaysAll::HomeGame& game : games){
+                AIPlaysAll::WatchSource::Game item;
+                item.name = game.name.toStdString();
+                list.push_back(std::move(item));
+            }
+            for (const AIPlaysAll::HomeProgram& program : programs){
+                if (program.game >= 0 && program.game < (int)list.size()){
+                    list[(size_t)program.game].programs.push_back(program.name.toStdString());
+                }
+            }
+            //  A game that is greyed out in the window, or has no program.
+            std::vector<AIPlaysAll::WatchSource::Game> shown;
+            for (size_t c = 0; c < list.size(); c++){
+                if (games[c].enabled && !list[c].programs.empty()){
+                    shown.push_back(std::move(list[c]));
+                }
+            }
+            return shown;
+        };
+        opener.open = [this](const std::string& game, const std::string& program) -> std::string{
+            if (m_busy || m_panel_transition){
+                return "AIPlaysAll is busy. Try again in a moment.";
+            }
+            if (!m_program_list->open_program(game, program)){
+                return "There is no game \"" + game + "\".";
+            }
+            if (m_current_panel == nullptr){
+                return "The program \"" + program + "\" did not open.";
+            }
+            return "";
+        };
+        AIPlaysAll::set_watch_opener(std::move(opener));
     }
     //  As it was left the last time.
     if (!test && GlobalSettings::instance().KEEP_SCREEN_ON){

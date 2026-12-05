@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <list>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QHostAddress>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -74,6 +75,8 @@ const char* status_text(int status){
     case 409: return "Conflict";
     case 411: return "Length Required";
     case 413: return "Payload Too Large";
+    case 415: return "Unsupported Media Type";
+    case 429: return "Too Many Requests";
     case 431: return "Request Header Fields Too Large";
     default: return "Error";
     }
@@ -135,6 +138,13 @@ QByteArray watch_page(const std::string& token){
     texts["running"] = tr_ui("running");
     texts["stopped"] = tr_ui("stopped");
     texts["not ready"] = tr_ui("not ready");
+    texts["start"] = tr_ui("Start");
+    texts["starting"] = tr_ui("Starting...");
+    texts["open_title"] = tr_ui("Open a program");
+    texts["open"] = tr_ui("Open");
+    texts["opening"] = tr_ui("Opening...");
+    texts["no_catalog"] = tr_ui("The list of programs is not there yet. Is the window of AIPlaysAll open?");
+    texts["failed"] = tr_ui("That did not work:");
     const QByteArray texts_json = QJsonDocument(texts).toJson(QJsonDocument::Compact);
     const QByteArray token_json = QJsonDocument(QJsonArray{QString::fromStdString(token)}).toJson(QJsonDocument::Compact);
 
@@ -150,12 +160,19 @@ main{padding:12px 16px;display:grid;gap:16px}
 .name{font-size:18px;font-weight:600;flex:1}
 .state{opacity:.75}
 button{font-size:16px;padding:8px 18px;border:0;border-radius:8px;background:#d9534f;color:#fff}
+button.go{background:#2e7d32}
+button.open{background:#1e6fd9}
+select{font-size:16px;padding:7px;border-radius:8px;background:#0e0e11;color:#eee;border:1px solid #444;max-width:100%}
+.opener{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.error{color:#ff8a80}
 button:disabled{opacity:.5}
 img{width:100%;max-width:960px;display:block;margin-top:10px;border-radius:6px;background:#000}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#0e0e11;padding:10px;border-radius:8px;max-height:45vh;overflow:auto}
 .note{opacity:.7}
 </style></head><body>
-<header id="title"></header><main><div id="programs"></div><div><h3 id="logtitle"></h3><pre id="log"></pre></div></main>
+<header id="title"></header><main><div id="programs"></div>
+<div class="program"><h3 id="opentitle"></h3><div class="opener"><select id="game"></select><select id="program"></select><button id="openbutton" class="open"></button></div><p id="openerror" class="error"></p></div>
+<div><h3 id="logtitle"></h3><pre id="log"></pre></div></main>
 <script>
 const T=)" + texts_json + R"(;
 const TOKEN=)" + token_json + R"([0];
@@ -165,10 +182,54 @@ document.getElementById("logtitle").textContent=T.log;
 document.title=T.title;
 let n=0;
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+document.getElementById("opentitle").textContent=T.open_title;
+const openbutton=document.getElementById("openbutton");
+openbutton.textContent=T.open;
+async function post(path){
+  try{
+    const r=await fetch(path,{method:"POST",headers:{"X-Watch-Token":TOKEN}});
+    if(r.ok)return "";
+    const a=await r.json().catch(()=>({}));
+    return a.error||String(r.status);
+  }catch(e){return T.offline;}
+}
+function show_error(text){document.getElementById("openerror").textContent=text?T.failed+" "+text:"";}
 async function stop(id,button){
   button.disabled=true;button.textContent=T.stopping;
-  await fetch("/api/stop?program="+id,{method:"POST",headers:{"X-Watch-Token":TOKEN}}).catch(()=>{});
+  show_error(await post("/api/stop?program="+id));
 }
+async function start(id,button){
+  button.disabled=true;button.textContent=T.starting;
+  show_error(await post("/api/start?program="+id));
+}
+let catalog=[];
+const gamebox=document.getElementById("game"),programbox=document.getElementById("program");
+function fill_programs(){
+  programbox.replaceChildren();
+  const g=catalog[gamebox.selectedIndex];
+  if(!g)return;
+  for(const p of g.programs){const o=el("option","",p);o.value=p;programbox.appendChild(o);}
+}
+async function load_catalog(){
+  try{
+    const r=await fetch("/api/catalog?"+q,{cache:"no-store"});
+    catalog=await r.json();
+  }catch(e){catalog=[];}
+  gamebox.replaceChildren();
+  for(const g of catalog){const o=el("option","",g.name);o.value=g.name;gamebox.appendChild(o);}
+  fill_programs();
+  openbutton.disabled=catalog.length===0;
+  if(catalog.length===0){show_error(T.no_catalog);setTimeout(load_catalog,5000);}else{show_error("");}
+}
+gamebox.onchange=fill_programs;
+openbutton.onclick=async()=>{
+  const g=gamebox.value,p=programbox.value;
+  if(!g||!p)return;
+  openbutton.disabled=true;openbutton.textContent=T.opening;
+  show_error(await post("/api/open?game="+encodeURIComponent(g)+"&program="+encodeURIComponent(p)));
+  openbutton.disabled=false;openbutton.textContent=T.open;
+};
+load_catalog();
 async function tick(){
   n++;
   const box=document.getElementById("programs");
@@ -183,6 +244,7 @@ async function tick(){
       top.appendChild(el("span","name",p.name));
       top.appendChild(el("span","state",T[p.state]||p.state));
       if(p.state==="running"){const b=el("button","",T.stop);b.onclick=()=>stop(p.id,b);top.appendChild(b);}
+      if(p.state==="stopped"){const b=el("button","go",T.start);b.onclick=()=>start(p.id,b);top.appendChild(b);}
       card.appendChild(top);
       for(const c of p.consoles){const i=el("img");i.alt=p.name;i.src="/frame.jpg?console="+c+"&n="+n+"&"+q;card.appendChild(i);}
       box.appendChild(card);
@@ -203,6 +265,146 @@ tick();
 }
 
 }   //  namespace
+
+
+namespace{
+
+//  The sign-in page: a password, then the watch page with the token that
+//  the answer gives.
+QByteArray login_page(bool password_on){
+    QJsonObject texts;
+    texts["title"] = tr_ui("AIPlaysAll: sign in");
+    texts["password"] = tr_ui("Password");
+    texts["sign_in"] = tr_ui("Sign in");
+    texts["wrong"] = tr_ui("Wrong password.");
+    texts["locked"] = tr_ui("Too many wrong passwords. Wait a minute and try again.");
+    texts["offline"] = tr_ui("AIPlaysAll does not answer. Is it still open?");
+    texts["off"] = tr_ui(
+        "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, "
+        "or set a password in the settings (Watch page, password)."
+    );
+    texts["on"] = password_on;
+    const QByteArray texts_json = QJsonDocument(texts).toJson(QJsonDocument::Compact);
+
+    QByteArray page = R"(<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIPlaysAll</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#16161a;color:#eee}
+header{padding:12px 16px;font-size:20px;font-weight:600;background:#222228}
+main{padding:16px;max-width:420px}
+input{font-size:18px;padding:10px;border-radius:8px;border:1px solid #444;background:#0e0e11;color:#eee;width:100%;box-sizing:border-box}
+button{margin-top:12px;font-size:18px;padding:10px 22px;border:0;border-radius:8px;background:#1e6fd9;color:#fff}
+.error{color:#ff8a80}
+</style></head><body>
+<header id="title"></header><main><form id="form"><input id="password" type="password" autocomplete="current-password"><button id="button" type="submit"></button></form><p id="note" class="error"></p></main>
+<script>
+const T=)" + texts_json + R"(;
+document.getElementById("title").textContent=T.title;
+document.title=T.title;
+const input=document.getElementById("password"),note=document.getElementById("note");
+input.placeholder=T.password;
+document.getElementById("button").textContent=T.sign_in;
+if(!T.on){document.getElementById("form").style.display="none";note.textContent=T.off;}
+document.getElementById("form").onsubmit=async(e)=>{
+  e.preventDefault();
+  note.textContent="";
+  try{
+    const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:input.value})});
+    if(r.ok){const a=await r.json();location.replace("/?t="+encodeURIComponent(a.token));return;}
+    note.textContent=r.status===429?T.locked:T.wrong;
+  }catch(err){note.textContent=T.offline;}
+};
+</script></body></html>
+)";
+    return page;
+}
+
+//  The host of an Origin header ("http://192.168.1.5:8770" -> "192.168.1.5:8770").
+std::string origin_host(const std::string& origin){
+    const size_t scheme = origin.find("://");
+    return scheme == std::string::npos ? std::string() : origin.substr(scheme + 3);
+}
+
+}   //  namespace
+
+
+bool is_watch_login_request(const WatchRequest& request){
+    return request.path == "/login" || request.path == "/api/login";
+}
+
+bool WatchLoginGuard::locked(const std::string& peer, int64_t now_ms){
+    auto iter = m_entries.find(peer);
+    return iter != m_entries.end() && now_ms < iter->second.locked_until_ms;
+}
+void WatchLoginGuard::wrong(const std::string& peer, int64_t now_ms){
+    //  Keep the map small: forget what is older than the window.
+    for (auto iter = m_entries.begin(); iter != m_entries.end();){
+        const Entry& entry = iter->second;
+        if (now_ms - entry.first_ms > WINDOW_MS && now_ms >= entry.locked_until_ms){
+            iter = m_entries.erase(iter);
+        }else{
+            ++iter;
+        }
+    }
+    Entry& entry = m_entries[peer];
+    if (entry.wrong == 0 || now_ms - entry.first_ms > WINDOW_MS){
+        entry.wrong = 0;
+        entry.first_ms = now_ms;
+    }
+    entry.wrong++;
+    if (entry.wrong >= MAX_WRONG){
+        entry.locked_until_ms = now_ms + WINDOW_MS;
+        entry.wrong = 0;
+    }
+}
+void WatchLoginGuard::right(const std::string& peer){
+    m_entries.erase(peer);
+}
+
+WatchResponse watch_login_response(
+    const WatchRequest& request,
+    const std::string& token, const std::string& password,
+    WatchLoginGuard& guard, int64_t now_ms
+){
+    if (request.path == "/login"){
+        if (request.method != "GET" && request.method != "HEAD"){
+            return error_response(405, "GET only.");
+        }
+        WatchResponse response;
+        response.body = login_page(!password.empty());
+        return response;
+    }
+    if (request.method != "POST"){
+        return error_response(405, "POST only.");
+    }
+    if (password.empty() || token.empty()){
+        return error_response(403, "Signing in with a password is off.");
+    }
+    //  Against CSRF: JSON only (another site's form cannot send it without
+    //  asking first), and if the browser says where the page came from, it
+    //  is this server.
+    if (request.header("content-type").rfind("application/json", 0) != 0){
+        return error_response(415, "JSON only.");
+    }
+    const std::string origin = request.header("origin");
+    if (!origin.empty() && origin_host(origin) != request.header("host")){
+        return error_response(403, "Another site may not sign in here.");
+    }
+    if (guard.locked(request.peer, now_ms)){
+        return error_response(429, "Too many wrong passwords: wait a minute.");
+    }
+    const QJsonObject body = QJsonDocument::fromJson(QByteArray::fromStdString(request.body)).object();
+    const std::string given = body["password"].toString().toStdString();
+    if (!same_token(given, password)){
+        guard.wrong(request.peer, now_ms);
+        return error_response(401, "Wrong password.");
+    }
+    guard.right(request.peer);
+    QJsonObject answer;
+    answer["token"] = QString::fromStdString(token);
+    return json_response(answer);
+}
 
 
 int check_watch_request(const WatchRequest& request, const std::string& token, bool home_network){
@@ -335,6 +537,56 @@ WatchResponse watch_response(const WatchRequest& request, WatchSource& source){
         }
         return json_response(answer, error.empty() ? 200 : 409);
     }
+    if (request.path == "/api/start"){
+        if (request.method != "POST"){
+            return error_response(405, "POST only.");
+        }
+        uint64_t program = 0;
+        if (!parse_id(request.param("program"), program)){
+            return error_response(400, "program=<id> is needed.");
+        }
+        const std::string error = source.start(program);
+        QJsonObject answer;
+        answer["starting"] = error.empty();
+        if (!error.empty()){
+            answer["error"] = QString::fromStdString(error);
+        }
+        return json_response(answer, error.empty() ? 200 : 409);
+    }
+    if (request.path == "/api/catalog"){
+        if (!get){
+            return error_response(405, "GET only.");
+        }
+        QJsonArray list;
+        for (const WatchSource::Game& game : source.catalog()){
+            QJsonArray programs;
+            for (const std::string& program : game.programs){
+                programs.append(QString::fromStdString(program));
+            }
+            QJsonObject item;
+            item["name"] = QString::fromStdString(game.name);
+            item["programs"] = programs;
+            list.append(item);
+        }
+        return json_response(list);
+    }
+    if (request.path == "/api/open"){
+        if (request.method != "POST"){
+            return error_response(405, "POST only.");
+        }
+        const std::string game = request.param("game");
+        const std::string program = request.param("program");
+        if (game.empty() || program.empty()){
+            return error_response(400, "game=<name>&program=<name> is needed.");
+        }
+        const std::string error = source.open(game, program);
+        QJsonObject answer;
+        answer["opened"] = error.empty();
+        if (!error.empty()){
+            answer["error"] = QString::fromStdString(error);
+        }
+        return json_response(answer, error.empty() ? 200 : 409);
+    }
 
     std::vector<std::pair<std::string, WatchRoute>> added;
     {
@@ -367,14 +619,20 @@ struct WatchServer::Impl{
     WatchSource& source;
     const std::string token;
     const bool home_network;
+    const std::string password;
+    WatchLoginGuard guard;
+    QElapsedTimer clock;
     std::unique_ptr<QTcpServer> server;
     std::list<std::shared_ptr<Connection>> connections;
 
-    Impl(WatchSource& source_, std::string token_, bool home_network_)
+    Impl(WatchSource& source_, std::string token_, bool home_network_, std::string password_)
         : source(source_)
         , token(std::move(token_))
         , home_network(home_network_)
-    {}
+        , password(std::move(password_))
+    {
+        clock.start();
+    }
 
     void accept(){
         while (server && server->hasPendingConnections()){
@@ -455,6 +713,8 @@ struct WatchServer::Impl{
             WatchRequest request;
             request.method = http.method.toStdString();
             request.local = connection->socket->peerAddress().isLoopback();
+            request.peer = connection->socket->peerAddress().toString().toStdString();
+            request.body = http.body.toStdString();
             for (const auto& item : http.headers){
                 request.headers[item.first.toStdString()] = item.second.toStdString();
             }
@@ -464,8 +724,22 @@ struct WatchServer::Impl{
                 request.query[item.first.toStdString()] = item.second.toStdString();
             }
 
-            const int refused = check_watch_request(request, token, home_network);
-            WatchResponse response = refused != 0
+            int refused = check_watch_request(request, token, home_network);
+            //  The sign-in needs no token (it gives it); the page without a
+            //  token shows the sign-in.
+            const bool login = is_watch_login_request(request) ||
+                (refused == 401 && request.param("t").empty() && request.header("x-watch-token").empty() &&
+                 (request.path == "/" || request.path == "/index.html") && request.method == "GET");
+            if (login && (request.local || home_network)){
+                if (!is_watch_login_request(request)){
+                    request.path = "/login";
+                }
+                refused = 0;
+            }
+            WatchResponse response = login
+                ? (refused != 0 ? error_response(refused, "Only this computer may open this page (Settings: Watch page, home network).")
+                    : watch_login_response(request, token, password, guard, clock.elapsed()))
+                : refused != 0
                 ? error_response(refused, refused == 401
                     ? "The token is missing or wrong: open the address that AIPlaysAll shows in its log."
                     : "Only this computer may open this page (Settings: Watch page, home network).")
@@ -489,8 +763,8 @@ struct WatchServer::Impl{
     }
 };
 
-WatchServer::WatchServer(WatchSource& source, std::string token, bool home_network)
-    : m_impl(std::make_unique<Impl>(source, std::move(token), home_network))
+WatchServer::WatchServer(WatchSource& source, std::string token, bool home_network, std::string password)
+    : m_impl(std::make_unique<Impl>(source, std::move(token), home_network, std::move(password)))
 {}
 WatchServer::~WatchServer(){
     close();
@@ -540,6 +814,12 @@ void WatchServer::close(){
 
 namespace{
 
+//  Set by the main window; used in the thread of the interface only.
+WatchOpener& watch_opener(){
+    static WatchOpener opener;
+    return opener;
+}
+
 class TrackerSource : public WatchSource{
 public:
     virtual std::vector<Program> programs() override{
@@ -578,6 +858,18 @@ public:
     virtual std::string stop(uint64_t program) override{
         return ProgramTracker::instance().stop_program(program);
     }
+    virtual std::string start(uint64_t program) override{
+        return ProgramTracker::instance().start_program(program);
+    }
+    virtual std::vector<Game> catalog() override{
+        return watch_opener().catalog ? watch_opener().catalog() : std::vector<Game>();
+    }
+    virtual std::string open(const std::string& game, const std::string& program) override{
+        if (!watch_opener().open){
+            return "The window of AIPlaysAll is not ready yet.";
+        }
+        return watch_opener().open(game, program);
+    }
 };
 
 std::string new_token(){
@@ -597,10 +889,12 @@ public:
         settings.WATCH_HOME_NETWORK.add_listener(*this);
         settings.WATCH_PORT.add_listener(*this);
         settings.WATCH_TOKEN.add_listener(*this);
+        settings.WATCH_PASSWORD.add_listener(*this);
         apply();
     }
     ~WatchService(){
         GlobalSettings& settings = GlobalSettings::instance();
+        settings.WATCH_PASSWORD.remove_listener(*this);
         settings.WATCH_TOKEN.remove_listener(*this);
         settings.WATCH_PORT.remove_listener(*this);
         settings.WATCH_HOME_NETWORK.remove_listener(*this);
@@ -629,12 +923,13 @@ private:
         const bool home = settings.WATCH_HOME_NETWORK;
         const int port = (int)(uint16_t)settings.WATCH_PORT;
         std::string token = settings.WATCH_TOKEN;
+        std::string password = settings.WATCH_PASSWORD;
         if (on && token.empty()){
             //  Setting it calls apply() again.
             settings.WATCH_TOKEN.set(new_token());
             return;
         }
-        if (m_server && on && home == m_home && port == m_port && token == m_token){
+        if (m_server && on && home == m_home && port == m_port && token == m_token && password == m_password){
             return;
         }
         m_server.reset();
@@ -644,7 +939,8 @@ private:
         m_home = home;
         m_port = port;
         m_token = token;
-        std::unique_ptr<WatchServer> server = std::make_unique<WatchServer>(m_source, token, home);
+        m_password = password;
+        std::unique_ptr<WatchServer> server = std::make_unique<WatchServer>(m_source, token, home, password);
         std::string error;
         Logger& logger = global_logger_tagged();
         if (!server->listen(port, error)){
@@ -654,7 +950,9 @@ private:
         m_server = std::move(server);
         logger.log(
             "Watch page: http://" + std::string(home ? "<this computer's address>" : "127.0.0.1") + ":" +
-            std::to_string(port) + "/?t=" + token, COLOR_BLUE
+            std::to_string(port) + "/?t=" + token +
+            (password.empty() ? std::string() : " (or sign in with the password on /login)"),
+            COLOR_BLUE
         );
     }
 
@@ -664,11 +962,16 @@ private:
     bool m_home = false;
     int m_port = 0;
     std::string m_token;
+    std::string m_password;
     bool m_closed = false;
 };
 
 }   //  namespace
 
+
+void set_watch_opener(WatchOpener opener){
+    watch_opener() = std::move(opener);
+}
 
 void start_watch_service(){
     //  Never destroyed: the settings outlive it, and its server is closed
@@ -715,6 +1018,25 @@ int watch_tests(std::string& report){
                 return "no such program";
             }
             stopped.push_back(program);
+            return "";
+        }
+        std::vector<uint64_t> started;
+        std::vector<std::string> opened;
+        virtual std::string start(uint64_t program) override{
+            if (program != 7){
+                return "no such program";
+            }
+            started.push_back(program);
+            return "";
+        }
+        virtual std::vector<Game> catalog() override{
+            return {Game{"Pokemon FRLG", {"AutoStory", "Shiny Hunt"}}};
+        }
+        virtual std::string open(const std::string& game, const std::string& program) override{
+            if (game != "Pokemon FRLG"){
+                return "no such game";
+            }
+            opened.push_back(game + "/" + program);
             return "";
         }
     };
@@ -800,6 +1122,35 @@ int watch_tests(std::string& report){
         if (watch_response(make("POST", "/api/stop", {{"program", "8"}}), source).status != 409){
             fail("Stop of an unknown program says it stops");
         }
+        //  Remote control: Start, the list, Open.
+        if (watch_response(make("GET", "/api/start", {{"program", "7"}}), source).status != 405 || !source.started.empty()){
+            fail("a GET starts a program");
+        }
+        if (watch_response(make("POST", "/api/start", {{"program", "7"}}), source).status != 200 || source.started != std::vector<uint64_t>{7}){
+            fail("Start does not start");
+        }
+        WatchResponse refused = watch_response(make("POST", "/api/start", {{"program", "9"}}), source);
+        if (refused.status != 409 || QJsonDocument::fromJson(refused.body).object()["error"].toString() != "no such program"){
+            fail("Start of an unknown program does not say why: " + refused.body.toStdString());
+        }
+        const QJsonArray catalog = QJsonDocument::fromJson(watch_response(make("GET", "/api/catalog", {}), source).body).array();
+        if (catalog.size() != 1 || catalog[0].toObject()["name"].toString() != "Pokemon FRLG" ||
+            catalog[0].toObject()["programs"].toArray() != QJsonArray{"AutoStory", "Shiny Hunt"}
+        ){
+            fail("the list of games and programs is wrong");
+        }
+        if (watch_response(make("GET", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "AutoStory"}}), source).status != 405 ||
+            watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}}), source).status != 400 ||
+            watch_response(make("POST", "/api/open", {{"game", "Pokemon FRLG"}, {"program", "AutoStory"}}), source).status != 200 ||
+            watch_response(make("POST", "/api/open", {{"game", "Pokemon XY"}, {"program", "AutoStory"}}), source).status != 409 ||
+            source.opened != std::vector<std::string>{"Pokemon FRLG/AutoStory"}
+        ){
+            fail("Open does not open the program it was asked for, or opens with a GET");
+        }
+        WatchResponse page_again = watch_response(make("GET", "/", {{"t", token}}), source);
+        if (!page_again.body.contains("/api/start") || !page_again.body.contains("/api/open") || !page_again.body.contains("X-Watch-Token")){
+            fail("the page has no Start or Open, or sends them without the header");
+        }
         if (watch_response(make("GET", "/nothing", {}), source).status != 404){
             fail("an unknown path is served");
         }
@@ -818,6 +1169,66 @@ int watch_tests(std::string& report){
         remove_watch_route("/overlay");
         if (watch_response(make("GET", "/overlay", {}), source).status != 404){
             fail("a removed route is still served");
+        }
+    }
+
+    //  The sign-in with a password.
+    {
+        const std::string password = "hunter2";
+        WatchLoginGuard guard;
+        auto login = [&](const std::string& given, const std::string& peer, int64_t now, const std::string& type = "application/json", const std::string& origin = ""){
+            WatchRequest request = make("POST", "/api/login", {});
+            request.peer = peer;
+            request.headers["content-type"] = type;
+            request.headers["host"] = "192.168.1.5:8770";
+            if (!origin.empty()){
+                request.headers["origin"] = origin;
+            }
+            request.body = QJsonDocument(QJsonObject{{"password", QString::fromStdString(given)}}).toJson(QJsonDocument::Compact).toStdString();
+            return watch_login_response(request, token, password, guard, now);
+        };
+        if (!is_watch_login_request(make("GET", "/login", {})) || !is_watch_login_request(make("POST", "/api/login", {})) ||
+            is_watch_login_request(make("GET", "/", {}))
+        ){
+            fail("the sign-in requests are not told apart");
+        }
+        WatchResponse page = watch_login_response(make("GET", "/login", {}), token, password, guard, 0);
+        if (page.status != 200 || !page.body.contains("/api/login") || page.body.contains(QByteArray::fromStdString(token))){
+            fail("the sign-in page does not come, or gives the token away");
+        }
+        WatchResponse right = login(password, "a", 0, "application/json", "http://192.168.1.5:8770");
+        if (right.status != 200 || QJsonDocument::fromJson(right.body).object()["token"].toString().toStdString() != token){
+            fail("the right password does not give the token");
+        }
+        if (login(password, "a", 0, "application/x-www-form-urlencoded").status != 415){
+            fail("a form (which another site can send) signs in");
+        }
+        if (login(password, "a", 0, "application/json", "http://evil.example").status != 403){
+            fail("another site's page signs in");
+        }
+        if (watch_login_response(make("GET", "/api/login", {}), token, password, guard, 0).status != 405){
+            fail("a GET signs in");
+        }
+        for (int c = 0; c < WatchLoginGuard::MAX_WRONG; c++){
+            if (login("wrong", "b", 1000 + c, "application/json").status != 401){
+                fail("a wrong password is not refused");
+            }
+        }
+        if (login(password, "b", 2000).status != 429){
+            fail("five wrong passwords do not lock the address out");
+        }
+        if (login(password, "c", 2000).status != 200){
+            fail("the lock of one address locks another one out");
+        }
+        if (login(password, "b", 2000 + WatchLoginGuard::WINDOW_MS).status != 200){
+            fail("the lock does not end after a minute");
+        }
+        WatchLoginGuard fresh;
+        WatchRequest off = make("POST", "/api/login", {});
+        off.headers["content-type"] = "application/json";
+        off.body = "{\"password\":\"\"}";
+        if (watch_login_response(off, token, "", fresh, 0).status != 403){
+            fail("an empty password signs in while signing in is off");
         }
     }
 

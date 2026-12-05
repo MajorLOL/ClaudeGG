@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Kijkpagina in de browser:</b><br>Een pagina met het beeld van elke console en de log, waar je een programma opent, start en stopt, ook vanaf een telefoon of een andere computer (Windows, Linux en macOS). Het adres, met de token, staat in de log zodra hij start: http://127.0.0.1:poort/?t=token.",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>Kijkpagina, wachtwoord:</b><br>Log in op http://deze-computer:poort/login met dit wachtwoord in plaats van het lange adres. Leeg: alleen het adres met de token werkt. Na vijf verkeerde wachtwoorden moet dat apparaat een minuut wachten.",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "Inloggen met een wachtwoord staat uit. Open het adres met de token dat AIPlaysAll in de log toont, of stel een wachtwoord in bij de instellingen (Kijkpagina, wachtwoord).",
+ "Open a program": "Een programma openen",
+ "Open": "Openen",
+ "Opening...": "Wordt geopend...",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "De lijst met programma's is er nog niet. Is het venster van AIPlaysAll open?",
+ "That did not work:": "Dat lukte niet:",
+ "AIPlaysAll: sign in": "AIPlaysAll: inloggen",
+ "Sign in": "Inloggen",
+ "Wrong password.": "Verkeerd wachtwoord.",
+ "Too many wrong passwords. Wait a minute and try again.": "Te veel verkeerde wachtwoorden. Wacht een minuut en probeer het opnieuw."
+}

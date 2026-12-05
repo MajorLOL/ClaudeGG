@@ -29,6 +29,7 @@ Every change is built and tested by GitHub Actions (the interface, the setup, ev
 | Android phone with a Raspberry Pi: Pokémon GO **Auto play** (every GO app in turn, GO Battle League) | Experimental, first runs on a real phone |
 | PlayStation 3, Xbox, Xbox 360, retro consoles (BlueRetro), PS4/PS5 and Xbox One/Series, Steam Deck, iPhone, PlayStation Classic, Wii U, Vita, 3DS | Experimental, **not tried on the console yet** |
 | Twitch stream with chat votes, streaming without OBS | Experimental |
+| **Linux** (AppImage) and **macOS** (Apple Silicon, not signed by Apple), and remote control in the browser | Experimental, built and tested without a screen only: [Linux and macOS](docs/LINUX-MAC.md) |
 
 Have one of these? The [hardware test list](docs/HARDWARE-TESTS.md) says what to try and what you should see.
 
@@ -51,6 +52,7 @@ Until the first stable build, take the newest beta, or the newest build when the
 | [Consoles](docs/CONSOLES.md) | Every console: what goes in between, which buttons, what is not known yet |
 | [Hardware tests](docs/HARDWARE-TESTS.md) | What to try on real hardware, item by item |
 | [Streaming](docs/STREAMING.md) | OBS, Twitch and Discord |
+| [Linux and macOS](docs/LINUX-MAC.md) | The experimental builds, how to open the unsigned Mac app, and the remote control in the browser |
 | [Pokémon GO Auto play](docs/GO-AUTOPLAY.md) | What Auto play does, its options, and what to do when it gets stuck; [every step](docs/GO-AUTOPLAY-STEPS.md) of a run |
 | [The phone](Mobile) | The Pokémon GO bot for a Raspberry Pi and an Android phone |
 | [Claude in the program](SerialPrograms/Source/AIPlaysAll/ASSISTANT.md) | The Claude panel and AI Plays, and what Claude may and may not do |

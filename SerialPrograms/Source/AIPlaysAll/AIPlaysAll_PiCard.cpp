@@ -378,7 +378,7 @@ QString imager_in(const QString& text){
     QString path = text.trimmed();
     if (path.startsWith('"')){
         //  "C:\\...\\uninstall.exe" /S: the part in quotes.
-        const int close = path.indexOf('"', 1);
+        const int close = (int)path.indexOf('"', 1);
         path = close > 0 ? path.mid(1, close - 1) : path.mid(1);
     }else{
         //  C:\\...\\rpi-imager.exe,0: without the number of the icon.

@@ -1,0 +1,14 @@
+{
+ "<b>Watch page in the browser:</b><br>A page with the picture of each console and the log, where you open a program, start it and stop it, from a phone or another computer too (Windows, Linux and macOS). Its address, with the token, is in the log when it starts: http://127.0.0.1:port/?t=token.": "<b>Zuschauseite im Browser:</b><br>Eine Seite mit dem Bild jeder Konsole und dem Log, auf der du ein Programm öffnest, startest und stoppst, auch von einem Handy oder einem anderen Computer (Windows, Linux und macOS). Ihre Adresse, mit dem Token, steht im Log, sobald sie startet: http://127.0.0.1:port/?t=token.",
+ "<b>Watch page, password:</b><br>Sign in on http://this-computer:port/login with this password instead of the long address. Empty: only the address with the token works. Five wrong passwords lock that device out for a minute.": "<b>Zuschauseite, Passwort:</b><br>Melde dich auf http://dieser-computer:port/login mit diesem Passwort an statt mit der langen Adresse. Leer: nur die Adresse mit dem Token funktioniert. Nach fünf falschen Passwörtern muss dieses Gerät eine Minute warten.",
+ "Signing in with a password is off. Open the address with the token that AIPlaysAll shows in its log, or set a password in the settings (Watch page, password).": "Die Anmeldung mit Passwort ist aus. Öffne die Adresse mit dem Token, die AIPlaysAll im Log zeigt, oder lege in den Einstellungen ein Passwort fest (Zuschauseite, Passwort).",
+ "Open a program": "Ein Programm öffnen",
+ "Open": "Öffnen",
+ "Opening...": "Wird geöffnet...",
+ "The list of programs is not there yet. Is the window of AIPlaysAll open?": "Die Liste der Programme ist noch nicht da. Ist das Fenster von AIPlaysAll offen?",
+ "That did not work:": "Das hat nicht geklappt:",
+ "AIPlaysAll: sign in": "AIPlaysAll: anmelden",
+ "Sign in": "Anmelden",
+ "Wrong password.": "Falsches Passwort.",
+ "Too many wrong passwords. Wait a minute and try again.": "Zu viele falsche Passwörter. Warte eine Minute und versuche es erneut."
+}

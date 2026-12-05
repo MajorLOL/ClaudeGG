@@ -800,8 +800,8 @@ bool is_crash_child(int argc, char* argv[]){
 }
 
 namespace{
-const char* const CRASH_TEST_LOG_LINE = "AIPlaysAll crash test: the last line before the crash.";
-const char* const CRASH_TEST_MESSAGE = "crash test: a C++ exception that nobody caught";
+[[maybe_unused]] const char* const CRASH_TEST_LOG_LINE = "AIPlaysAll crash test: the last line before the crash.";
+[[maybe_unused]] const char* const CRASH_TEST_MESSAGE = "crash test: a C++ exception that nobody caught";
 }
 
 int run_crash_child(int argc, char* argv[]){
@@ -866,6 +866,7 @@ int run_crash_test(int argc, char* argv[]){
         }
     };
 #if !defined(_WIN32)
+    (void)check;
     report << "SKIP the crash handlers are only on Windows.";
 #else
     struct Case{

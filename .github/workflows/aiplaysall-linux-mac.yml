@@ -1,0 +1,297 @@
+name: AIPlaysAll - Linux and macOS build
+
+# Builds AIPlaysAll for Linux (x86-64, an AppImage in a folder with the
+# resources) and for macOS (Apple Silicon, the .app in a folder with the
+# resources, as a .dmg). Experimental: built and checked with the program's own
+# tests without a screen here, not tried on a real Linux PC or Mac with a
+# board and a capture card yet.
+#
+# The macOS build is NOT signed by Apple (no Apple Developer account; Dennis
+# chose so on 5 December 2026). macOS then says it cannot check the program:
+# open it once with right-click > Open (or System Settings > Privacy &
+# Security > Open Anyway). docs/LINUX-MAC.md says how.
+#
+# It runs for every pull request into main and every push to main (the
+# builds are the artifacts "AIPlaysAll-Linux" and "AIPlaysAll-macOS" of the
+# run), and by hand. It publishes nothing: the Windows workflow makes the
+# releases.
+#
+# Like the Windows build it follows upstream's workflow
+# (cpp-ci-serial-programs-base.yml): Ninja and ccache. What comes from
+# outside is pinned: the actions by their commit, Packages by its commit,
+# linuxdeploy by its SHA-256.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            name: Linux
+          - os: macos-15
+            name: macOS
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+
+    steps:
+      - name: Checkout Arduino-Source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          path: 'Arduino-Source'
+          submodules: 'recursive'
+
+      - name: Checkout Packages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'PokemonAutomation/Packages'
+          ref: 'c4603991d0240cfd91a92021c9957c9c6803cda9'  # the same as the Windows build; move them together
+          path: 'Arduino-Source/Packages'
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@b344308e4483fc892e0d27b3cd1b173ebdd95f06  # v4.5.0
+        with:
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4'
+          version: '6.10.2'
+          modules: 'qtmultimedia qtserialport'
+          cache: true
+
+      #  Ubuntu 24.04 has no SDL3 (the gamepad of the PC as a controller):
+      #  the Linux build is without it. Tesseract and OpenCV come from the
+      #  system; ONNX Runtime is downloaded by the CMake project.
+      - name: Install dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ccache libopencv-dev libsystemd-dev libtesseract-dev libleptonica-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 \
+            libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libfuse2 patchelf \
+            libva2 libva-drm2 libva-x11-2 libvdpau1 libpulse0 libegl1 libgl1
+          echo "PA_SDL=OFF" >> $GITHUB_ENV
+
+      - name: Install dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install opencv@4 ccache pkgconf sdl3 tesseract
+          echo "PA_SDL=ON" >> $GITHUB_ENV
+
+      - name: Set up ccache
+        uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d  # v1.2.24
+        with:
+          key: aiplaysall-${{ matrix.os }}
+          max-size: 3G
+          evict-old-files: job
+          save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build number
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            NUMBER="pr${{ github.event.pull_request.number }}"
+          else
+            NUMBER="${{ github.run_number }}-${{ matrix.name }}"
+          fi
+          echo "#define AIPLAYSALL_BUILD \"$NUMBER\"" > Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+          echo "#define AIPLAYSALL_COMMIT \"${{ github.sha }}\"" >> Arduino-Source/SerialPrograms/Source/AIPlaysAll/AIPlaysAll_Build.h
+
+      - name: Build
+        env:
+          CCACHE_DEPEND: 1
+        run: |
+          cd Arduino-Source/SerialPrograms
+          mkdir bin
+          cd bin
+          cmake .. -G Ninja -DCMAKE_BUILD_TYPE=Release -DQT_MAJOR:STRING=6 -DPA_SDL=$PA_SDL -DPA_SOCIAL_SDK=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          #  -k 0: every file that fails, not only the first.
+          cmake --build . --parallel $(( $(getconf _NPROCESSORS_ONLN) + 2 )) -- -k 0
+          ls -la
+          #  Qt's FFmpeg media plugin (the films, the capture card): what it
+          #  needs that is not on this system.
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            for plugin in "$QT_ROOT_DIR"/plugins/multimedia/*.so; do
+              echo "$plugin:"; ldd "$plugin" | grep "not found" || echo "  (nothing missing)"
+            done
+          fi
+
+      #  The program's own tests, without a screen (Qt's "offscreen"). Each
+      #  writes its report to tests/; a test that fails fails the build.
+      - name: The program's own tests
+        id: own_tests
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          cd Arduino-Source/SerialPrograms/bin
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            EXE="./SerialPrograms.app/Contents/MacOS/SerialPrograms"
+          else
+            EXE="./AIPlaysAll"
+          fi
+          mkdir -p tests
+          failed=""
+          for test in setup-test language-test intro-test tutorial-test installation-test host-test embed-test crash-test; do
+            echo "::group::--$test"
+            if [ "$test" = "installation-test" ]; then
+              args=(--installation ci-test --installation-test)
+            else
+              args=(--$test "tests/$test")
+            fi
+            #  15 minutes at most (macOS has no "timeout": perl's alarm).
+            if perl -e 'alarm shift; exec @ARGV' 900 "$EXE" "${args[@]}"; then
+              echo "--$test: passed"
+            else
+              echo "::error::--$test failed (exit code $?)"
+              failed="$failed $test"
+            fi
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "Failed:$failed"
+            exit 1
+          fi
+
+      #  Pokemon Automation's unit tests (--command-line-test-mode), with the
+      #  same pictures as the Windows build.
+      - name: Checkout CommandLineTests
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'PokemonAutomation/CommandLineTests'
+          ref: '86b058c968902d9330615477a7791bf620c4be75'  # the same as the Windows build
+          path: 'CommandLineTests'
+
+      #  The FRLG readers taken from dayfine's fork have their pictures in
+      #  dayfine's copy of the test repository (as in the Windows build).
+      - name: Checkout dayfine's FRLG test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          repository: 'dayfine/CommandLineTests'
+          ref: 'd69428e7be8ad01475367f6495a9117c4b0a4e57'  # the same as the Windows build
+          path: 'dayfine-CommandLineTests'
+          sparse-checkout: |
+            PokemonFRLG/BattleTextBoxDetector
+            PokemonFRLG/ItemListReader
+            PokemonFRLG/OptionMenuReader
+            PokemonFRLG/PartyMemberMenuReader
+            PokemonFRLG/PcScreenReader
+            PokemonFRLG/PokemonCenterFloorReader
+            PokemonFRLG/SaveCardReader
+            PokemonFRLG/SummaryMovesReader
+            PokemonFRLG/TeachScreenReader
+          sparse-checkout-cone-mode: true
+
+      - name: Add dayfine's FRLG test pictures
+        if: always() && steps.own_tests.outcome != 'skipped'
+        shell: bash
+        run: |
+          for dir in dayfine-CommandLineTests/PokemonFRLG/*/; do
+            name=$(basename "$dir")
+            if [ -e "CommandLineTests/PokemonFRLG/$name" ]; then echo "CommandLineTests/PokemonFRLG/$name is already there"; exit 1; fi
+            cp -R "$dir" "CommandLineTests/PokemonFRLG/$name"
+          done
+
+      - name: Pokemon Automation's tests
+        if: always() && steps.own_tests.outcome != 'skipped'
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TESSDATA_PREFIX: ${{ github.workspace }}/Arduino-Source/SerialPrograms/bin/Resources/Tesseract
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            DOWNLOADED_RESOURCES="$HOME/Library/Application Support/SerialPrograms/DownloadedResources"
+            EXE="./SerialPrograms.app/Contents/MacOS/SerialPrograms"
+          else
+            DOWNLOADED_RESOURCES="Arduino-Source/SerialPrograms/bin/DownloadedResources"
+            EXE="./AIPlaysAll"
+          fi
+          mkdir -p "$DOWNLOADED_RESOURCES/PaddleOCRDetection"
+          (cd "$DOWNLOADED_RESOURCES/PaddleOCRDetection" && cmake -E tar xf "$GITHUB_WORKSPACE/Arduino-Source/Packages/DownloadedResources/PaddleOCRDetection.zip")
+          cd Arduino-Source/SerialPrograms/bin
+          "$EXE" --command-line-test-mode --disable-file-logger
+
+      #  Linux: an AppImage (the program and the Qt it needs), in a folder
+      #  with the resources, firmware and scripts next to it: the program
+      #  looks for them next to the AppImage, and writes its settings there.
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cd Arduino-Source/SerialPrograms/bin
+          curl -fsSL -o linuxdeploy https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20250213-2/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-qt-x86_64.AppImage
+          echo "4648f278ab3ef31f819e67c30d50f462640e5365a77637d7e6f2ad9fd0b4522a  linuxdeploy" | sha256sum --check --strict
+          echo "15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724  linuxdeploy-plugin-qt" | sha256sum --check --strict
+          chmod +x linuxdeploy linuxdeploy-plugin-qt
+          cat > aiplaysall.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=AIPlaysAll
+          Comment=Automatic controller input for every console and a phone
+          Exec=AIPlaysAll
+          Icon=aiplaysall
+          Categories=Game;Utility;
+          EOF
+          cp "$GITHUB_WORKSPACE/Arduino-Source/IconResource/aiplaysall.png" aiplaysall.png
+          export QML_SOURCES_PATHS="$GITHUB_WORKSPACE/Arduino-Source/SerialPrograms/Source"
+          export EXTRA_QT_MODULES="multimedia;svg"
+          export LDAI_OUTPUT="AIPlaysAll-x86_64.AppImage"
+          ./linuxdeploy --appdir AppDir --executable AIPlaysAll --desktop-file aiplaysall.desktop --icon-file aiplaysall.png \
+            --plugin qt --output appimage
+          mkdir -p package/AIPlaysAll
+          mv AIPlaysAll-x86_64.AppImage package/AIPlaysAll/AIPlaysAll.AppImage
+          cp -r Resources Firmware Scripts package/AIPlaysAll/
+          cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
+          tar -C package -czf AIPlaysAll-Linux-x86_64.tar.gz AIPlaysAll
+          sha256sum AIPlaysAll-Linux-x86_64.tar.gz | tee AIPlaysAll-Linux-x86_64.tar.gz.sha256
+          ls -la package/AIPlaysAll
+
+      #  macOS: the .app with its Qt (macdeployqt), not signed by Apple (an
+      #  ad-hoc signature only, which Apple Silicon needs to start it at
+      #  all), in a folder with the resources, as a .dmg.
+      - name: Package (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          cd Arduino-Source/SerialPrograms/bin
+          macdeployqt SerialPrograms.app -qmldir="$GITHUB_WORKSPACE/Arduino-Source/SerialPrograms/Source" -always-overwrite
+          codesign --force --deep --sign - SerialPrograms.app
+          mkdir -p package/AIPlaysAll
+          cp -R SerialPrograms.app package/AIPlaysAll/AIPlaysAll.app
+          cp -R Resources Firmware Scripts package/AIPlaysAll/
+          cp "$GITHUB_WORKSPACE/Arduino-Source/docs/LINUX-MAC.md" package/AIPlaysAll/README-LINUX-MAC.md
+          hdiutil create -volname AIPlaysAll -srcfolder package/AIPlaysAll -ov -format UDZO AIPlaysAll-macOS-arm64.dmg
+          shasum -a 256 AIPlaysAll-macOS-arm64.dmg | tee AIPlaysAll-macOS-arm64.dmg.sha256
+          ls -la package/AIPlaysAll
+
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: AIPlaysAll-${{ matrix.name }}
+          path: |
+            Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.tar.gz*
+            Arduino-Source/SerialPrograms/bin/AIPlaysAll-*.dmg*
+          if-no-files-found: error
+
+      - name: Upload the test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: AIPlaysAll-${{ matrix.name }}-tests
+          path: Arduino-Source/SerialPrograms/bin/tests
+          if-no-files-found: ignore
