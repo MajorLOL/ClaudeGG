@@ -295,11 +295,41 @@ std::optional<int> badge_count(Host& host, const cv::Mat& img, int y){
 //  ---- the question 'Discard <item>?'
 
 //  The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1 (never more than one sign is guessed).
+//  Letters the thin digits are read as (build 0.3.0.14: the thin 4 was read as A).
+static QChar lookalike(QChar c){
+    switch (c.unicode()){
+    case 'A': return '4';
+    case 'S': return '5';
+    case 'B': return '8';
+    case 'Z': return '2';
+    case 'G': return '6';
+    case 'T': return '7';
+    case 'D': return '0';
+    default: return QChar();
+    }
+}
 static QString discard_digits(QString read){
     read.replace("O", "0").replace("o", "0");
     const QString bare = read.trimmed();
     if (bare == "I" || bare == "l" || bare == "|" || bare == "!" || bare == "i"){
         read = "1";
+    }else if (bare.size() > 0 && bare.size() <= 3){     //  one letter that looks like a digit, in a short read: that digit
+        int guessed = 0;
+        bool all = true;
+        QString mapped;
+        for (const QChar c : bare){
+            if (!lookalike(c).isNull()){
+                guessed++;
+                mapped += lookalike(c);
+            }else if (c.isDigit()){
+                mapped += c;
+            }else{
+                all = false;
+            }
+        }
+        if (all && guessed == 1){
+            read = mapped;
+        }
     }
     QString digits;
     for (const QChar c : read){
@@ -570,6 +600,18 @@ void bag_to_map(Host& host){
 
 //  ---- the steps
 
+//  bag_room(): (items in the bag, room in it) from 'ITEMS 664/625' at the top of the bag, or nothing when it is not read.
+static std::optional<std::pair<int, int>> bag_room(const Nav::Lines& lines){
+    static const QRegularExpression room("^([0-9]{1,4})/([0-9]{1,4})$");
+    for (const Nav::Word& w : words_of(lines)){
+        const QRegularExpressionMatch m = room.match(w.text);
+        if (m.hasMatch() && w.y < 450 && m.captured(2).toInt() > 0){
+            return std::make_pair(m.captured(1).toInt(), m.captured(2).toInt());
+        }
+    }
+    return std::nullopt;
+}
+
 int clean_bag(Host& host, State& state){
     if (!open_bag(host).has_value()){
         host.log("bag clean-up: the bag did not open");
@@ -586,6 +628,29 @@ int clean_bag(Host& host, State& state){
         wanted << QString("%1 down to %2").arg(py_title(r.name), r.keep.has_value() ? QString::number(*r.keep) : QString("None"));
     }
     host.log("bag clean-up: the bag is full - discarding: " + wanted.join(", "));
+    //  (build 0.3.0.14: after the last item that could be discarded the whole rest of the bag was scrolled through)
+    int last = -1;                                              //  the last kind that may go
+    for (size_t i = 0; i < rules_now.size(); i++){
+        if (rules_now[i].keep.has_value() && *rules_now[i].keep < MAX_KEEP){
+            last = (int)i;
+        }
+    }
+    const auto index_of = [&rules_now](const QString& name){
+        for (size_t i = 0; i < rules_now.size(); i++){
+            if (rules_now[i].name == name){
+                return (int)i;
+            }
+        }
+        return -1;
+    };
+    int seen = -1;                                              //  the furthest kind of the list that was seen in the bag
+    int berries = -1;                                           //  the first berry of the list: the berries are its last group
+    for (size_t i = 0; i < rules_now.size() && berries < 0; i++){
+        if (rules_now[i].name.split(' ').contains("BERRY")){
+            berries = (int)i;
+        }
+    }
+    std::optional<std::pair<int, int>> room;                    //  (items in the bag, room in it) as read at the top
     int pages = 0;
     int acts = 0;
     while (pages < CLEAN_PAGES && acts < 3 * (int)rules_now.size() + 10){
@@ -597,8 +662,16 @@ int clean_bag(Host& host, State& state){
             host.log("bag clean-up: the bag closed - stopping");
             break;
         }
+        if (!room.has_value()){
+            room = bag_room(lines);
+        }
         std::vector<Row> todo;
+        bool here = false;                                      //  a kind of the list on this page
         for (const Row& r : rows(lines, h, rules_now)){
+            if (0.12 * h < r.y && r.y < 0.86 * h && index_of(r.name) >= 0){
+                seen = std::max(seen, index_of(r.name));
+                here = true;
+            }
             if (done.count(r.name) == 0 && 0.12 * h < r.y && r.y < 0.86 * h){
                 todo.push_back(r);
             }
@@ -642,14 +715,25 @@ int clean_bag(Host& host, State& state){
                 host.tap(yes.first, yes.second);
                 gone += want;
                 host.log(QString("bag clean-up: discarded %1 %2").arg(want).arg(shown));
+                if (room.has_value() && room->first - gone < room->second){
+                    host.log(QString("bag clean-up: the bag is not full any more (%1/%2) - stopping").arg(room->first - gone).arg(room->second));
+                }
             }
             host.sleep(2.0);
             acted = true;
             break;                                              //  (the list changed: read this page again)
         }
         if (acted){
+            if (room.has_value() && room->first - gone < room->second){
+                break;
+            }
             acts++;
             continue;
+        }
+        if (last < 0 || seen > last || done.count(rules_now[last].name) > 0
+            || (berries >= 0 && seen >= berries && !here)){     //  (a page after the berries: none of the list is left)
+            host.log("bag clean-up: past the last kind that may be discarded - not scrolling further");
+            break;
         }
         pages++;
         if (!prev.empty() && !Flow::screen_changed(img, prev, 0.003)){

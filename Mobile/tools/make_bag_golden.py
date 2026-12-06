@@ -169,7 +169,7 @@ class Sim:
                 lines.append(line("FULL", 1100, 1560))
             return frame([PLAIN, marker(n)], lines=lines)
         if s == "bag":
-            lines = [line("ITEMS", 884, 300), line("126/350", 1300, 300)]
+            lines = [line("ITEMS", 884, 300), line(p.get("room", "700/350"), 1300, 300)]
             for name, y in self.rows():
                 lines.append(line(name.upper() + p.get("trash_text", ""), 600, y))
                 if not p.get("hide_counts"):
@@ -607,7 +607,7 @@ def stories():
     def dlg(number="12", title="DISCARD POTION?", yes=(884, YES_Y), no=(884, NO_Y), ty=TITLE_Y, ops=None, lines=None, **more):
         rows = lines if lines is not None else [line(title, 884, ty)] + ([line("YES", *yes)] if yes else []) + ([line("NO", *no)] if no else [])
         return frame(ops if ops is not None else [PLAIN, box], lines=rows, number=number, **more)
-    for i, number in enumerate(["12", "1O", "O", "", "abc", "x5", "1o", "007", "9 9", "١٢", "1,000", "O0O", "oo7", "l", "|", "I", "!", "i", "l l", "Il", "1l", "l2"]):
+    for i, number in enumerate(["12", "1O", "O", "", "abc", "x5", "1o", "007", "9 9", "١٢", "1,000", "O0O", "oo7", "l", "|", "I", "!", "i", "l l", "Il", "1l", "l2", "A", "1A", "AA", "4S", "A12", "A123", "Ab", " A "]):
         add("dialog_number_%02d" % i, [call("discard_dialog", img=0)], [dlg(number)])
     add("dialog_no_title", [call("discard_dialog", img=0)], [dlg(lines=[line("YES", 884, YES_Y), line("NO", 884, NO_Y)])])
     add("dialog_no_yes", [call("discard_dialog", img=0)], [dlg(yes=None)])
@@ -686,8 +686,20 @@ def stories():
     sim("bag_to_map_the_menu_button_does_nothing", [call("bag_to_map")], items=bag, start="bag", menu_dead=True)
 
     # ---- the clean-up: clean_bag()
-    stock = [["Potion", 12], ["Super Potion", 3], ["Poké Ball", 450], ["Great Ball", 80], ["Max Potion", 30], ["Razz Berry", 100], ["Lucky Egg", 2], ["Ultra Ball", 500]]
+    stock = [["Potion", 12], ["Super Potion", 3], ["Max Potion", 30], ["Poké Ball", 450], ["Great Ball", 80], ["Ultra Ball", 500], ["Razz Berry", 100], ["Lucky Egg", 2]]
     sim("clean_basic", [call("clean_bag")], items=stock)
+    # (build 0.3.0.14: the rest of the bag was scrolled through after the last item that could go; and the bag was read as full)
+    sim("clean_stops_when_the_bag_has_room", [call("clean_bag")], items=stock, room="400/350")
+    sim("clean_stops_when_the_bag_has_room_just", [call("clean_bag")], items=stock, room="362/350")
+    sim("clean_goes_on_when_the_bag_is_just_full", [call("clean_bag")], items=stock, room="365/350")
+    sim("clean_room_not_read", [call("clean_bag")], items=stock, room="ITEMS")
+    junk = [["Lure Module %d" % i, 2] for i in range(40)]
+    sim("clean_stops_after_the_last_kind_that_may_go", [call("clean_bag")], items=[["Potion", 5], ["Great Ball", 300]] + junk,
+        settings={"bag_keep": {n: (None if n not in ("Potion", "Great Ball") else 0) for n in BR.NAMES}})
+    sim("clean_stops_at_a_kind_after_the_last_that_may_go", [call("clean_bag")], items=[["Potion", 5], ["Ultra Ball", 30]] + junk,
+        settings={"bag_keep": {n: (None if n not in ("Potion", "Great Ball", "Ultra Ball") else (9999 if n == "Ultra Ball" else 0)) for n in BR.NAMES}})
+    sim("clean_stops_a_page_after_the_berries", [call("clean_bag")], items=[["Potion", 5], ["Razz Berry", 10]] + junk)
+    sim("clean_no_berries_goes_to_the_end", [call("clean_bag")], items=[["Potion", 5]] + junk)
     sim("clean_nothing_to_do", [call("clean_bag")], items=[["Potion", 0], ["Poké Ball", 400], ["Great Ball", 100], ["Lucky Egg", 2]][1:])
     sim("clean_unreadable_counts", [call("clean_bag")], items=stock, hide_counts=True)
     # (build 174: the page reading left out 'x1', and the trash can at the right of a row was read as letters after the name)

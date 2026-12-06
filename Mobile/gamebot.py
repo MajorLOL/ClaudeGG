@@ -2050,6 +2050,15 @@ def bag_keep(name, plan=None):
     return None
 
 
+def bag_room(lines):
+    """[items in the bag, room in it] from 'ITEMS 664/625' at the top of the bag, or None when it is not read."""
+    for w, _x, y in _words(lines):
+        m = re.fullmatch(r"([0-9]{1,4})/([0-9]{1,4})", w)
+        if m and y < 450 and int(m.group(2)) > 0:
+            return [int(m.group(1)), int(m.group(2))]
+    return None
+
+
 def bag_rows(lines, h, plan=None):
     """[(name, keep, x, y, count or None)]: the rows of a bag page whose item has a rule (see bag_plan).
     count: the number under the item's picture ('x487'), when it was read."""
@@ -2116,11 +2125,19 @@ def _discard_dialog(img):
     return title[0], (int(digits) if digits else None), yes, no, ny
 
 
+DISCARD_LOOKALIKE = {"A": "4", "S": "5", "B": "8", "Z": "2", "G": "6", "T": "7", "D": "0"}   # letters the thin digits are read as
+
+
 def _discard_digits(read):
-    """The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1 (never more than one sign is guessed)."""
+    """The digits of the number of 'Discard ...?' as read; one sign like l or | alone is a 1, and in a short read (3 signs at most)
+    one letter that looks like a digit is that digit (build 0.3.0.14: the thin 4 was read as A).  Never more than one sign is
+    guessed; a wrong guess gets NO, because the number has to be the one that was set."""
     read = read.replace("O", "0").replace("o", "0")
-    if read.strip() in ("I", "l", "|", "!", "i"):
+    bare = read.strip()
+    if bare in ("I", "l", "|", "!", "i"):
         read = "1"
+    elif 0 < len(bare) <= 3 and sum(c in DISCARD_LOOKALIKE for c in bare) == 1 and all(c.isdigit() or c in DISCARD_LOOKALIKE for c in bare):
+        read = "".join(DISCARD_LOOKALIKE.get(c, c) for c in bare)
     return re.sub(r"\D", "", read)
 
 
@@ -2162,6 +2179,12 @@ def clean_bag():
     gone, done, prev, still = 0, set(), None, 0
     plan = bag_plan()
     log("bag clean-up: the bag is full - discarding: " + ", ".join(f"{r.title()} down to {k}" for r, k in plan))
+    # (build 0.3.0.14: after the last item that could be discarded the whole rest of the bag was scrolled through)
+    order = [r for r, _k in plan]
+    last = max((i for i, (_r, k) in enumerate(plan) if k < bag_rules.MAX_KEEP), default=-1)   # the last kind that may go
+    seen = -1                                        # the furthest kind of the list that was seen in the bag
+    berries = min([i for i, r in enumerate(order) if "BERRY" in r.split()], default=None)   # the last group of the list
+    room = None                                      # [items in the bag, room in it] as read at the top
     pages = acts = 0
     while pages < BAG_CLEAN_PAGES and acts < 3 * len(plan) + 10:
         img = S.screenshot()
@@ -2170,7 +2193,12 @@ def clean_bag():
         if S.on_map(img):
             log("bag clean-up: the bag closed - stopping")
             break
-        todo = [r for r in bag_rows(lines, h, plan) if r[0] not in done and 0.12 * h < r[3] < 0.86 * h]
+        if room is None:
+            room = bag_room(lines)
+        rows = bag_rows(lines, h, plan)
+        here = [order.index(r[0]) for r in rows if r[0] in order and 0.12 * h < r[3] < 0.86 * h]
+        seen = max([seen] + here)
+        todo = [r for r in rows if r[0] not in done and 0.12 * h < r[3] < 0.86 * h]
         acted = False
         for name, keep, x, y, count in todo:
             done.add(name)
@@ -2200,12 +2228,20 @@ def clean_bag():
                 S.tap(*_canvas(shot, *yes))
                 gone += want
                 log(f"bag clean-up: discarded {want} {name.title()}")
+                if room is not None and room[0] - gone < room[1]:
+                    log(f"bag clean-up: the bag is not full any more ({room[0] - gone}/{room[1]}) - stopping")
             time.sleep(2.0)
             acted = True
             break                                    # (the list changed: read this page again)
         if acted:
+            if room is not None and room[0] - gone < room[1]:
+                break
             acts += 1
             continue
+        if (last < 0 or seen > last or order[last] in done
+                or (berries is not None and seen >= berries and not here)):   # (a page after the berries: none of the list is left)
+            log("bag clean-up: past the last kind that may be discarded - not scrolling further")
+            break
         pages += 1
         if prev is not None and not screen_changed(img, prev, 0.003):
             still += 1
