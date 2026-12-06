@@ -39,6 +39,8 @@
 #include "AIPlaysAll_PokemonGoEvents.h"
 #include "AIPlaysAll_PokemonGoFlow.h"
 #include "AIPlaysAll_PokemonGoPhone.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoText.h"
 #include "AIPlaysAll_Android.h"
 
@@ -75,7 +77,7 @@ struct Preset{
 
 //  Can AIPlaysAll play this preset itself (the parts of gamebot.py that are ported to C++)?  Spinning PokéStops, catching Pokémon, the gifts,
 //  the GO Pass rewards, the clean-up of a full bag, Team GO Rocket and the daily run (the apps of the phone one after the other, the battles
-//  first); the weekly teams of the daily run are not ported yet.
+//  first, and the weekly teams of each app).  "Your Pokémon and teams" has its own way (run_teams()).
 bool claude_can_play(const Preset& preset){
     return preset.kind == Kind::SERVICE && (preset.spin || preset.catching || preset.gifts || preset.choose);
 }
@@ -108,10 +110,13 @@ const Preset PRESETS[] = {
     {
         "AIPlaysAll:PokemonGO:Teams", "Your Pokémon and teams",
         "Reads your Pokémon and works out the best team of three for each league (the PvPoke rankings, how the "
-        "IVs fit the CP cap), with the Pokémon GO bot on the Raspberry Pi of the phone: the leagues of now, a tag "
+        "IVs fit the CP cap, Pokémon that can still be powered up or evolved under the cap): the leagues of now, a tag "
         "per league, the scan of the Pokémon storage, shadow, lucky and purified, the teams, their moves and "
-        "candy, and the tags of the team members. Pick the step; the weekly round does them all. Scanning "
-        "everything takes an hour or more. Pokémon GO must be on the map. Experimental.",
+        "candy, and the tags of the team members; the team of the battle league becomes the team of GO Battle League. "
+        "Pick the step; the weekly round does them all. Scanning everything takes an hour or more. Pokémon GO must "
+        "be on the map. AIPlaysAll itself plays (the Pi only gives the picture and the taps; Tesseract must be "
+        "installed on this computer, and the search of the storage needs agent 0.5.5 on the Pi), or the Python bot "
+        "on the Pi. Experimental: not tried on a real phone with AIPlaysAll yet.",
         false, false, false, false, false, Kind::TEAMS,
     },
     {
@@ -457,6 +462,7 @@ public:
             PA_ADD_OPTION(LIVE_LOOK);
             break;
         case Kind::TEAMS:
+            PA_ADD_OPTION(PLAYER);
             PA_ADD_OPTION(TEAMS_CHOICE);
             PA_ADD_OPTION(BATTLE_LEAGUE);
             PA_ADD_OPTION(BATTLE_APP);
@@ -608,6 +614,10 @@ public:
         }
         if (m_preset.kind == Kind::PART && PLAYER == Player::AIPLAYSALL){
             run_chapter(env, scope, host, port);
+            return;
+        }
+        if (m_preset.kind == Kind::TEAMS && PLAYER == Player::AIPLAYSALL){
+            run_teams(env, scope, host, port);
             return;
         }
         //  Stopping a test waits for the game to be back on the map: that takes longer than a tap.
@@ -1010,8 +1020,10 @@ private:
             folder,
             [&](const QString& line){ env.log(line.toStdString()); }
         );
+        PokemonGo::Teams::PvPoke pvpoke = make_pvpoke(env, folder);
         PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
         bot.set_events(&calendar);
+        bot.set_pvpoke(&pvpoke);
         if (switches["heat_pause"] && !phone.reads_heat()){
             env.log(
                 "The agent on the Raspberry Pi is older than 0.2.4 and cannot tell the temperatures: AIPlaysAll plays without a pause when the phone "
@@ -1054,7 +1066,10 @@ private:
         if (switches["bag_clean"]){
             add_part("cleans a full bag");
         }
-        env.log("AIPlaysAll itself " + does + " (experimental" + std::string(switches["daily_cycle"] && switches["teams_weekly"] ? "; the weekly teams are not kept up to date by AIPlaysAll yet" : "") + ").");
+        if (switches["daily_cycle"] && switches["teams_weekly"]){
+            add_part("keeps the teams of each app up to date once a week");
+        }
+        env.log("AIPlaysAll itself " + does + " (experimental).");
         try{
             PokemonGo::Bot::run(bot);
         }catch (const PokemonGo::Flow::Interrupted&){
@@ -1115,6 +1130,150 @@ private:
         env.log("The part is done: " + result.how.toStdString());
     }
 
+    //  PvPoke's species, formats and rankings (github.com/pvpoke/pvpoke), downloaded at most once a day into the folder of the bot.
+    PokemonGo::Teams::PvPoke make_pvpoke(ProgramEnvironment& env, const QString& folder){
+        return PokemonGo::Teams::PvPoke(
+            [&env](const QString& url){
+                try{
+                    return QByteArray::fromStdString(FileDownloader::download_file(env.logger(), url.toStdString(), std::chrono::seconds(60)));
+                }catch (const OperationFailedException& e){
+                    throw std::runtime_error(e.message());
+                }
+            },
+            folder + "/pvpoke",
+            [&env](const QString& line){ env.log(line.toStdString()); }
+        );
+    }
+
+    //  Your Pokémon and teams, run by AIPlaysAll itself (AIPlaysAll_PokemonGoTeams, the C++ port of the steps of gamebot.py): the leagues, the
+    //  tags, the scan of the storage, the teams (AIPlaysAll_PokemonGoCollection), their moves and tags, and the weekly round.  The collection
+    //  and the teams of each app are files in the folder of the bot; the team of the battles becomes its battle_team.json.  Experimental.
+    void run_teams(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
+        const QString key = part_key();
+        const QString token = mobile_token();
+        const QString tesseract = prepare_phone(env, address, port, token, false, false, false);
+        const QString folder = QString::fromStdString(USER_FILE_PATH()) + "PokemonGo";
+        QDir().mkpath(folder);
+        fetch_models(env, scope, address, port, token, folder);
+        const PokemonGo::Phone::Options options = phone_options(tesseract, folder);
+        if (options.models.isEmpty()){
+            throw UserSetupError(
+                env.logger(),
+                "AIPlaysAll needs the models of the bot to see the screens of the game (" + folder.toStdString() + "/models, the ONNX "
+                "files). AIPlaysAll fetches them from the Raspberry Pi, which makes them at its first start: see the line about the models above."
+            );
+        }
+        PokemonGo::Phone::AgentHost phone(
+            address, port, token, options,
+            [&](const QString& line){ env.log(line.toStdString()); },
+            [&]{ return scope.cancelled(); }
+        );
+        if (!phone.has_models()){
+            throw UserSetupError(env.logger(), "The models of " + options.models.toStdString() + " cannot be used: see the log above.");
+        }
+        if (!app().isEmpty()){
+            phone.set_package(app());
+        }
+        scope.throw_if_cancelled();
+        PokemonGo::Teams::PvPoke pvpoke = make_pvpoke(env, folder);
+        if (pvpoke.table().empty()){
+            throw UserSetupError(env.logger(), "PvPoke's list of Pokémon cannot be downloaded (raw.githubusercontent.com) and there is no copy of an earlier day: the teams need it.");
+        }
+        PokemonGo::Bot::Switches switches;
+        for (const std::pair<QString, bool>& option : settings().options){
+            switches[option.first] = option.second;
+        }
+        PokemonGo::Bot::Texts texts;
+        texts["battle_app"] = app();
+        texts["battle_league"] = league();
+        PokemonGo::Bot::PhoneBot bot(phone, switches, texts, folder);
+        bot.set_pvpoke(&pvpoke);
+        const PokemonGo::Teams::Stop stop = [&]{ return scope.cancelled(); };
+        env.log("Your Pokémon and teams, run by AIPlaysAll itself (experimental): \"" + key.toStdString() + "\" for " +
+                bot.package().toStdString() + ". The files are in " + folder.toStdString() + ".");
+        QString how;
+        bool ok = true;
+        try{
+            if (key == "leagues"){
+                const std::vector<PokemonGo::Collection::League> got = PokemonGo::Teams::read_leagues(bot);
+                QStringList said;
+                for (const PokemonGo::Collection::League& lg : got){
+                    said << QString("%1 (max CP %2, PvPoke %3)").arg(lg.title).arg(lg.cap).arg(lg.cup);
+                }
+                ok = !got.empty();
+                how = said.isEmpty() ? QString("the leagues were not read") : said.join("; ");
+            }else if (key == "tags"){
+                const std::vector<PokemonGo::Collection::League> got = PokemonGo::Teams::read_leagues(bot);
+                const QStringList made = got.empty() ? QStringList() : PokemonGo::Teams::make_league_tags(bot, got);
+                ok = !got.empty() && (size_t)made.size() == got.size();
+                how = made.isEmpty() ? QString("no tags made") : "tags: " + made.join(", ");
+            }else if (key == "scan_test" || key == "scan" || key == "scan_new"){
+                const int n = PokemonGo::Teams::scan_collection(
+                    bot, key == "scan_test" ? std::optional<int>(5) : std::nullopt, key == "scan_new" ? QString("age0-7") : QString(), stop
+                );
+                ok = n > 0;
+                how = QString("%1 Pokémon scanned (%2)").arg(n).arg(bot.package());
+            }else if (key == "scan_flags"){
+                QStringList said;
+                for (const char* flag : {"shadow", "lucky", "purified"}){
+                    said << QString("%1 %2").arg(flag).arg(PokemonGo::Teams::scan_collection(bot, std::nullopt, QString(), stop, QString::fromLatin1(flag)));
+                }
+                how = said.join(", ");
+            }else if (key == "check_team"){
+                const int n = PokemonGo::Teams::check_team(bot, stop);
+                ok = n > 0;
+                how = QString("moves and candy read of %1 Pokémon; the teams were made again").arg(n);
+            }else if (key == "tag_teams"){
+                const int n = PokemonGo::Teams::tag_team_members(bot, bot.load_teams());
+                ok = n > 0;
+                how = QString("%1 Pokémon tagged").arg(n);
+            }else if (key == "refresh"){
+                ok = PokemonGo::Teams::teams_refresh(bot, stop);
+                how = ok ? QString("the weekly round is done") : QString("the leagues were not read");
+            }else if (key == "teams"){
+                QJsonObject c = bot.load_collection();
+                if (c.value("leagues").toArray().isEmpty()){
+                    PokemonGo::Teams::read_leagues(bot);
+                    c = bot.load_collection();
+                }
+                bot.make_teams(c);
+                const QJsonObject t = bot.load_teams();
+                bot.write_battle_team(t);
+                const QJsonObject all = t.value("teams").toObject();
+                for (const QString& title : PokemonGo::Teams::team_titles(t)){
+                    QStringList members;
+                    for (const QJsonValue& v : all.value(title).toObject().value("team").toArray()){
+                        const QJsonObject e = v.toObject();
+                        const QJsonObject m = e.value("mon").toObject();
+                        const QJsonObject ev = e.value("eval").toObject();
+                        members << QString("%1 %2 CP %3 -> %4 CP %5").arg(e.value("role").toString(), m.value("name").toString())
+                            .arg(m.value("cp").toInt()).arg(ev.value("form_name").toString()).arg(ev.value("cp").toInt());
+                    }
+                    QStringList reserves;
+                    for (const QJsonValue& v : all.value(title).toObject().value("reserves").toArray()){
+                        reserves << v.toObject().value("mon").toObject().value("name").toString();
+                    }
+                    env.log(("teams: " + title + ": " + members.join(", ") + (reserves.isEmpty() ? QString() : " | reserves: " + reserves.join(", "))).toStdString());
+                }
+                ok = !all.isEmpty();
+                how = ok ? QString("the teams are made") : QString("no teams: scan your Pokémon first");
+            }else{
+                throw UserSetupError(env.logger(), "AIPlaysAll does not know the step \"" + key.toStdString() + "\".");
+            }
+        }catch (const PokemonGo::Flow::Interrupted&){
+            scope.throw_if_cancelled();
+            throw;
+        }catch (const std::runtime_error& e){
+            scope.throw_if_cancelled();
+            throw UserSetupError(env.logger(), std::string("Your Pokémon and teams stopped: ") + e.what());
+        }
+        scope.throw_if_cancelled();
+        if (!ok){
+            throw UserSetupError(env.logger(), "Your Pokémon and teams: " + how.toStdString());
+        }
+        env.log("Done: " + how.toStdString());
+    }
+
     //  GO Battle League, played by AIPlaysAll itself (Flow::battle_run of AIPlaysAll_PokemonGoFlow, the C++ port of
     //  gamebot.battle_run): the agent on the Pi gives the picture and the taps, nothing more.
     void run_battles(ProgramEnvironment& env, CancellableScope& scope, const QString& address, int port){
@@ -1131,6 +1290,10 @@ private:
             const bool team = std::string(name) == "battle_team.json";
             if (!team && QFile::exists(file)){
                 continue;                   //  (what was learned here is kept; the Pi's copy is only a start)
+            }
+            if (team && QFile::exists(file) && QFile::exists(PokemonGo::Teams::teams_file(folder, app()))){
+                env.log("The battle team of " + folder.toStdString() + " is used: AIPlaysAll made it from your Pokémon (Your Pokémon and teams).");
+                continue;
             }
             QByteArray data;
             bool found = false;

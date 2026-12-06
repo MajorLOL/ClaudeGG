@@ -278,11 +278,12 @@ class AgentTest(unittest.TestCase):
 
     def test_text_has_no_way_out_to_a_shell(self):
         self.assertEqual(self.json("POST", "/v1/text", {"text": "a b.c"})[0], 200)
-        self.assertEqual(self.agent.calls(), ["shell input text a%sb.c"])
-        for bad in ("x; reboot", "$(id)", "a`b`", "a|b", "a&b", "a\nb", "ab\n", "é", "'", '"', "a>b"):
+        self.assertEqual(self.json("POST", "/v1/text", {"text": "Lapras&cp1745"})[0], 200)
+        self.assertEqual(self.agent.calls(), ["shell input text 'a%sb.c'", "shell input text 'Lapras&cp1745'"])
+        for bad in ("x; reboot", "$(id)", "a`b`", "a|b", "a'&reboot&'b", "a\nb", "ab\n", "é", "'", '"', "a>b"):
             self.assertEqual(self.json("POST", "/v1/text", {"text": bad})[0], 400, bad)
         self.assertEqual(self.json("POST", "/v1/text", {"text": "x" * 201})[0], 400)
-        self.assertEqual(len(self.agent.calls()), 1)
+        self.assertEqual(len(self.agent.calls()), 2)
 
     def wait_for_state(self, running, timeout=10.0):
         """The state of the start of the game (/v1/app) once it is (not) running."""

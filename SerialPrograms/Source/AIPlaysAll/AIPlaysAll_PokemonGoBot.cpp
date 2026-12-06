@@ -15,6 +15,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QTime>
@@ -212,6 +213,26 @@ QString PhoneBot::shell(const QStringList& args){
         log("the game is closed and the agent cannot tell when it is open again: the bot stops here - start it again when the game is open");
         throw Flow::Interrupted();
     }
+    //  `input text '<text>'` (the search of the Pokémon storage, the name of a tag; gamebot._type_text()): /v1/text of the agent, which takes
+    //  letters, digits, spaces and . , _ @ : / + - & (the & of a search from agent 0.5.5 on).  What it does not take is left out.
+    const QString line = words.join(' ');
+    if (line.startsWith("input text ")){
+        QString typed = line.mid(11).trimmed();
+        if (typed.size() >= 2 && typed.startsWith('\'') && typed.endsWith('\'')){
+            typed = typed.mid(1, typed.size() - 2);
+        }
+        typed.replace("%s", " ");
+        static const QRegularExpression not_taken("[^A-Za-z0-9 ._@:,/+&-]");
+        const QString sent = QString(typed).remove(not_taken);
+        if (sent != typed){
+            log("the phone is given '" + sent + "' in place of '" + typed + "' (the agent types only letters, digits and . , _ @ : / + - &)");
+        }
+        if (!m_phone.agent().text(sent.left(200), &error)){
+            throw std::runtime_error(("the text '" + sent + "' did not reach the phone: " + error
+                + (sent.contains('&') ? " (typing & needs agent 0.5.5: update the Pi)" : "")).toStdString());
+        }
+        return QString();
+    }
     throw std::runtime_error("not a command that the agent can give the phone: " + words.join(" ").toStdString());
 }
 
@@ -390,11 +411,105 @@ Start::AutoBattle PhoneBot::auto_battle(const QString& package, const Daily::Bea
 }
 
 bool PhoneBot::teams_due(const QString&){
-    if (!m_told_teams && wanted("teams_weekly")){
-        m_told_teams = true;
-        log("teams: keeping the teams up to date is not in AIPlaysAll yet (the Python bot on the Pi does it)");
+    if (!wanted("teams_weekly")){
+        return false;
     }
-    return false;
+    if (m_pvpoke == nullptr){
+        if (!m_told_teams){
+            m_told_teams = true;
+            log("teams: keeping the teams up to date needs PvPoke's data, which this run does not have");
+        }
+        return false;
+    }
+    return Teams::teams_due(load_collection(), wall());
+}
+
+void PhoneBot::teams_refresh(const QString&, const Daily::Ask& stop){
+    Teams::teams_refresh(*this, [&]{ return stop && stop(); });
+}
+
+
+//  ---- your Pokémon and the teams
+
+QJsonObject PhoneBot::read_json(const QString& file){
+    const std::optional<QByteArray> data = read_file(file);
+    if (!data.has_value()){
+        return QJsonObject();
+    }
+    const QJsonDocument doc = QJsonDocument::fromJson(*data);
+    return doc.isObject() ? doc.object() : QJsonObject();
+}
+
+void PhoneBot::write_json(const QString& file, const QJsonObject& object){
+    if (m_folder.isEmpty()){
+        m_files[file] = QJsonDocument(object).toJson(QJsonDocument::Compact);
+        return;
+    }
+    if (!Teams::write_object(m_folder + "/" + file, object)){
+        throw std::runtime_error(("the file " + file + " cannot be written in " + m_folder).toStdString());
+    }
+}
+
+QJsonObject PhoneBot::load_collection(){
+    return read_json(QFileInfo(Teams::collection_file(QString(), package())).fileName());
+}
+
+void PhoneBot::save_collection(const QJsonObject& collection){
+    write_json(QFileInfo(Teams::collection_file(QString(), package())).fileName(), collection);
+}
+
+QJsonObject PhoneBot::load_teams(){
+    return read_json(QFileInfo(Teams::teams_file(QString(), package())).fileName());
+}
+
+void PhoneBot::make_teams(const QJsonObject& collection){
+    if (m_pvpoke == nullptr){
+        throw std::runtime_error("the teams cannot be made without PvPoke's data");
+    }
+    const std::vector<Collection::League> leagues = Collection::leagues_from(collection.value("leagues").toArray());
+    QJsonObject out = Collection::make_teams(collection, leagues, m_pvpoke->table(), m_pvpoke->ranks(leagues));
+    out["made"] = now_text();
+    const QString game_of = collection.value("game").toString();
+    out["game"] = game_of.isEmpty() ? package() : game_of;
+    write_json(QFileInfo(Teams::teams_file(QString(), package())).fileName(), out);
+}
+
+const Collection::Table& PhoneBot::table(){
+    if (m_pvpoke == nullptr){
+        throw std::runtime_error("PvPoke's species are not there");
+    }
+    return m_pvpoke->table();
+}
+
+QJsonArray PhoneBot::formats(){
+    return m_pvpoke == nullptr ? QJsonArray() : m_pvpoke->formats();
+}
+
+bool PhoneBot::write_battle_team(const QJsonObject& teams){
+    const Start::Settings settings = battle_settings();
+    const QString app = settings.app.isEmpty() ? QString(Teams::MAIN_PACKAGE) : settings.app;
+    if (package() != app){
+        return false;
+    }
+    QString league = settings.league.value_or(QString()).trimmed();
+    if (league.isEmpty()){
+        league = QString::fromUtf8(Start::BATTLE_LEAGUE);
+    }
+    league = league.left(40);
+    const QJsonArray entries = Teams::battle_team_from_file(teams, league);
+    if (entries.isEmpty()){
+        return false;
+    }
+    const QByteArray data = QJsonDocument(entries).toJson(QJsonDocument::Indented);
+    if (!write_file("battle_team.json", data)){
+        throw std::runtime_error(("battle_team.json cannot be written in " + m_folder).toStdString());
+    }
+    QStringList names;
+    for (const QJsonValue& e : entries){
+        names.append(e.toObject().value("species").toString());
+    }
+    log("teams: the battle team is now " + names.join(", ") + " (" + league + ")");
+    return true;
 }
 
 double PhoneBot::slot_time(double now, int hours, int minutes){

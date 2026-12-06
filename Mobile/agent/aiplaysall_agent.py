@@ -53,7 +53,7 @@ taps, swipes and keys go through one `adb shell` that stays open (ShellSession):
                                         MOVE or UP; Android 11+): a finger that is held, moved and let go, as a throw of a ball
                                         needs; answers {out}: what the phone wrote (an old phone says it does not know them)
     POST /v1/key     {key: "BACK"}      or {keycode: 4}
-    POST /v1/text    {text: "..."}      letters, digits and . , _ @ : / + - and spaces
+    POST /v1/text    {text: "..."}      letters, digits and . , _ @ : / + - & and spaces
     POST /v1/wake                       wakes the screen
     POST /v1/app     {action, package}  the Pokemon GO app (a package like com.nianticlabs.pokemongo): "stop" closes it,
                                         "start" starts it without waiting for the game to be up (monkey can take half a
@@ -99,7 +99,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.4"
+VERSION = "0.5.5"
 #  What this agent can do that the first one (0.1.0) could not; AIPlaysAll asks for these before a program of its own plays.
 FEATURES = ("tap_kind", "app", "bot_file", "touch", "app_list", "heat", "power", "display", "models", "audio", "update", "screen_jpeg")
 DISPLAY_SIZE = re.compile(r"[1-9][0-9]{2,4}x[1-9][0-9]{2,4}\Z")      #  the argument of `wm size`: two whole numbers, nothing else
@@ -193,7 +193,7 @@ KEYS = {
 }
 #  \Z, not $, in every check of what a request sends: $ also matches before a newline at the end, and a newline would end
 #  the line of the adb shell that stays open (ShellSession).
-TEXT_ALLOWED = re.compile(r"^[A-Za-z0-9 ._@:,/+-]*\Z")
+TEXT_ALLOWED = re.compile(r"^[A-Za-z0-9 ._@:,/+&-]*\Z")
 
 
 class AgentError(Exception):
@@ -1310,10 +1310,11 @@ class Phone:
     def text(self, body):
         text = body.get("text")
         if not isinstance(text, str) or len(text) > MAX_TEXT or not TEXT_ALLOWED.match(text):
-            raise AgentError(400, "text: up to %d letters, digits, spaces and . , _ @ : / + -" % MAX_TEXT)
+            raise AgentError(400, "text: up to %d letters, digits, spaces and . , _ @ : / + - &" % MAX_TEXT)
         if text:
-            #  `input text` takes %s for a space.
-            self.adb.quick("input", "text", text.replace(" ", "%s"))
+            #  `input text` takes %s for a space; the quotes keep & (the search of the Pokémon storage, 'Lapras&cp1745') from the shell
+            #  of the phone (TEXT_ALLOWED has no quote, so nothing gets out of them).
+            self.adb.quick("input", "text", "'" + text.replace(" ", "%s") + "'")
 
     def wake(self):
         self.adb.quick("input", "keyevent", KEYS["WAKEUP"])

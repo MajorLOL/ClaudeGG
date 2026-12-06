@@ -173,6 +173,8 @@ public:
     bool on_map(const cv::Mat& canvas) override;
     Nav::Lines ocr_lines(const cv::Mat& img, int y0 = 0, std::optional<int> y1 = {}, double scale = 1.0) override;
     QString ocr_line(const cv::Mat& img, int lines = 1) override;
+    //  gamebot._tess_line(): one line with only these characters (Text::Reader::chars_line()).
+    QString tess_line(const cv::Mat& img, const QString& chars);
     bool give_up_enabled() override{ return m_options.give_up; }
     bool aim_enabled() override{ return m_aim; }
     void aim_disabled() override{ m_aim = false; }

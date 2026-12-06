@@ -354,6 +354,21 @@ QString Reader::line(const cv::Mat& img, int lines) const{
     return one_line(QString::fromUtf8(output));
 }
 
+QString Reader::chars_line(const cv::Mat& img, const QString& chars) const{
+    if (!available() || img.empty()){
+        return QString();
+    }
+    QByteArray output;
+    try{
+        if (!run({"stdin", "stdout", "--psm", "7", "-c", "tessedit_char_whitelist=" + chars}, img.channels() == 1 ? img : grey_of(img, 1.0), 20000, output)){
+            return QString();
+        }
+    }catch (const std::runtime_error&){
+        return QString();                       //  (a reading that takes too long is no reading: subprocess.TimeoutExpired)
+    }
+    return QString::fromUtf8(output).trimmed();
+}
+
 
 //  ---- the check
 

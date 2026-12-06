@@ -61,6 +61,8 @@
 #include "AIPlaysAll_PokemonGoQuests.h"
 #include "AIPlaysAll_PokemonGoRocket.h"
 #include "AIPlaysAll_PokemonGoStep.h"
+#include "AIPlaysAll_PokemonGoTeams.h"
+#include "AIPlaysAll_PokemonGoTeamsFiles.h"
 #include "AIPlaysAll_PokemonGoThrowPlay.h"
 
 namespace PokemonAutomation{
@@ -96,7 +98,7 @@ Switches playable(const Switches& asked, bool heat = false);
 using Texts = std::map<QString, QString>;
 
 
-class PhoneBot : public Step::Host, public Throw::Host, public virtual Bag::Host, public Gifts::Host, public Rocket::Host, public Daily::Host, public Lock::Host, public Layout::Host{
+class PhoneBot : public Step::Host, public Throw::Host, public virtual Bag::Host, public Gifts::Host, public Rocket::Host, public Daily::Host, public Lock::Host, public Layout::Host, public Teams::Host{
 public:
     //  `folder`: where what the throws learn is kept (gamebot_throw.json); empty: nowhere.
     PhoneBot(Phone::AgentHost& phone, const Switches& switches, const Texts& texts = Texts(), const QString& folder = QString());
@@ -292,9 +294,10 @@ public:
     //  The battles of the run (Start::auto_battle: GO Battle League through Flow::battle_run of the phone's host).  The run's beat() and time_up()
     //  are the phone's hooks while they go on; the person's stop (the program is stopped) ends them; a Pokémon of a reward is caught by the steps.
     Start::AutoBattle auto_battle(const QString& package, const Daily::Beat& beat, const Daily::Ask& stop, const Daily::Ask& time_up) override;
-    //  The weekly teams are not ported: never due.
+    //  The weekly teams (Teams::teams_refresh()): due when "teams_weekly" is on and the last round of the game is 6.5 days ago (never without
+    //  PvPoke's data, see set_pvpoke()).
     bool teams_due(const QString& package) override;
-    void teams_refresh(const QString&, const Daily::Ask&) override{}
+    void teams_refresh(const QString& package, const Daily::Ask& stop) override;
     //  There is no watchdog: the program is stopped by the person, and every call to the phone has a time limit.
     void watchdog(const QString&, bool) override{}
     double slot_time(double now, int hours, int minutes) override;
@@ -303,6 +306,21 @@ public:
     std::vector<Events::Window> event_windows(double now) override;
     QStringList event_notes(double now) override;
     void set_events(Events::Calendar* calendar){ m_events = calendar; }
+
+    //  ---- Teams::Host  (your Pokémon: the collection and the teams of each game are files in the folder of the bot, see
+    //  AIPlaysAll_PokemonGoTeamsFiles.h; PvPoke's data comes from set_pvpoke())
+    QString tess_line(const cv::Mat& img, const QString& chars) override{ return m_phone.tess_line(img, chars); }
+    QJsonObject load_collection() override;
+    void save_collection(const QJsonObject& collection) override;
+    QJsonObject load_teams() override;
+    void make_teams(const QJsonObject& collection) override;
+    const Collection::Table& table() override;
+    QJsonArray formats() override;
+    QString game() override{ return package(); }
+    QString now_text() override{ return local_text(wall()); }
+    //  The team of the league that is fought in becomes battle_team.json in the folder of the bot, when this game is the one that fights.
+    bool write_battle_team(const QJsonObject& teams) override;
+    void set_pvpoke(Teams::PvPoke* pvpoke){ m_pvpoke = pvpoke; }
 
 private:
     //  The files of the bot (the memory of the day of the gifts, the file of the daily run): in the folder, or in the memory of the program.
@@ -335,6 +353,10 @@ private:
     Quests::State m_quests;                             //  when the quests were looked at last
     Daily::State m_daily;                               //  what the daily run remembers between two calls
     Events::Calendar* m_events = nullptr;               //  the calendar of the events of the game (owned by the program)
+    Teams::PvPoke* m_pvpoke = nullptr;                  //  PvPoke's species, formats and rankings (owned by the program)
+    //  A JSON object kept in the folder of the bot (in the memory of the program when there is no folder).
+    QJsonObject read_json(const QString& file);
+    void write_json(const QString& file, const QJsonObject& object);
     std::map<QString, QByteArray> m_files;              //  the files of the gifts and of the daily run when there is no folder
     QStringList m_team_names;                           //  the team of the battles
     int m_won = 0;

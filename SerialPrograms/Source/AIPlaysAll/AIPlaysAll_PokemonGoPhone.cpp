@@ -726,6 +726,11 @@ QString AgentHost::ocr_line(const cv::Mat& img, int lines){
     return m_reader.line(img, lines);
 }
 
+QString AgentHost::tess_line(const cv::Mat& img, const QString& chars){
+    SpentClock clock(m_spent_text);
+    return m_reader.chars_line(img, chars);
+}
+
 Fight::Known AgentHost::load_seen(){
     return read_seen(m_options.folder + "/battle_seen.json");
 }
