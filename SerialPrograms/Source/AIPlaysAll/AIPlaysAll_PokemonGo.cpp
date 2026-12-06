@@ -709,6 +709,20 @@ private:
         }
     }
 
+    //  Dennis: a run that is stopped with Stop also closes Pokémon GO on the phone (the app that was played; the call to the
+    //  agent does not ask whether the program stops).  Only after Stop: a run that ends by itself leaves the game as it is.
+    static void close_after_stop(ProgramEnvironment& env, CancellableScope& scope, PokemonGo::Phone::AgentHost& phone){
+        if (!scope.cancelled()){
+            return;
+        }
+        try{
+            phone.stop_game();
+            env.log("Pokémon GO is closed on the phone (" + phone.package().toStdString() + "), because the program was stopped.");
+        }catch (const std::exception& e){
+            env.log(std::string("Pokémon GO could not be closed on the phone: ") + e.what(), COLOR_ORANGE);
+        }
+    }
+
     void run_service(
         ProgramEnvironment& env, CancellableScope& scope,
         const MobileAgent& agent, const MobileAgent& patient,
@@ -1059,10 +1073,14 @@ private:
             PokemonGo::Bot::run(bot);
         }catch (const PokemonGo::Flow::Interrupted&){
             env.log("Stopped " + bot.counts().toStdString() + ".");
+            close_after_stop(env, scope, phone);
             scope.throw_if_cancelled();
             //  The bot stopped itself (e.g. the storage and the bag are full and the game was closed): the log says why.
             //  That is the end of the run, not an error.
             return;
+        }catch (OperationCancelledException&){
+            close_after_stop(env, scope, phone);
+            throw;
         }
     }
 
@@ -1107,7 +1125,14 @@ private:
         }
         PokemonGo::Bot::PhoneBot bot(phone, switches, PokemonGo::Bot::Texts(), folder);
         env.log("The part \"" + key.toStdString() + "\" of the Pokémon GO bot, run by AIPlaysAll itself (experimental): " + m_preset.name + ".");
-        const PokemonGo::Chapter::Result result = PokemonGo::Chapter::run(bot, key);
+        PokemonGo::Chapter::Result result;
+        try{
+            result = PokemonGo::Chapter::run(bot, key);
+        }catch (...){
+            close_after_stop(env, scope, phone);
+            throw;
+        }
+        close_after_stop(env, scope, phone);
         scope.throw_if_cancelled();
         if (!result.ok){
             throw UserSetupError(env.logger(), "The part of the bot failed: " + result.how.toStdString());
@@ -1191,9 +1216,11 @@ private:
         try{
             run = PokemonGo::Flow::battle_run(phone, team, count);
         }catch (const PokemonGo::Flow::Interrupted&){
+            close_after_stop(env, scope, phone);
             scope.throw_if_cancelled();
             throw;
         }catch (const std::runtime_error& e){
+            close_after_stop(env, scope, phone);
             scope.throw_if_cancelled();
             throw UserSetupError(env.logger(), std::string("The battles stopped: ") + e.what());
         }
