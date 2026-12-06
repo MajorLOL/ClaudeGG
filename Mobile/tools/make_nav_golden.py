@@ -85,6 +85,7 @@ def made_up():
         "fight_question_switch": [line("SWITCH IN A NEW POKÉMON?", 884, 1100), line("CP 1494 CPE1450 1380", 900, 1500)],
         "fight_names": [line("NOCTOWL CP 1497", 300, 160), line("CP 1493 CRAMORANT", 1400, 160), line("TOXAPEX CP1488", 300, 260)],
         "fight_buttons": [line("SURF", 400, 2000), line("WEATHER BALL", 1300, 2000)],
+        "battle_starting": [line("XRASTO", 400, 300), line("BATTLE STARTING...", 884, 1100), line("TRAINERNAME777", 1300, 1900)],
         "result_loss": [line("GOOD EFFORT!", 884, 700), line("NEXT BATTLE", 884, 1900)],
         "result_win": [line("YOU WIN!", 884, 700), line("NEXT BATTLE", 884, 1900)],
         "result_win_split": [line("YOU W IN", 884, 700)],
@@ -146,6 +147,7 @@ def build():
         t = tup(lines)
         add("reads", bn.reads(t), screen=sid, n=150)
         add("reads", bn.reads(t, 40), screen=sid, n=40)
+        add("reads_private", bn.reads_private(t, 90), screen=sid, n=90)
         for k in (1.0, 0.5):
             add("menu_battle_spots", bn.menu_battle_spots(t, k), screen=sid, k=k)
             add("home_battle_spots", bn.home_battle_spots(t, k), screen=sid, k=k)

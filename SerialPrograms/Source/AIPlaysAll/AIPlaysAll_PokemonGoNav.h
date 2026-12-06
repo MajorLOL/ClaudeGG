@@ -59,6 +59,10 @@ bool like(const QString& word, const QString& target, double threshold = 0.8);
 //  A word in plain capitals without accents or punctuation ("POKÉMON?" is "POKEMON").
 QString plain(const QString& word);
 QString reads(const Lines& lines, int count = 150);
+//  reads_private(): reads() for a screen that can show the names of the trainers (BATTLE STARTING... and both names, above and below
+//  it): only BATTLE STARTING... is said, so that no name ends up in a log.
+inline constexpr const char* PRIVATE_AFTER = "STARTING";
+QString reads_private(const Lines& lines, int count = 150);
 
 //  The words of a league name ("Great League" is GREAT LEAGUE).
 QStringList league_words(const QString& league);

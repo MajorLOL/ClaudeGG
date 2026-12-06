@@ -6627,8 +6627,9 @@ def fight_battle(beat=None, stop=None, team=None, use_spots=None, stream=None):
                     kind = _battle_kind(real, lines)
                     if kind == "party":
                         versus_seen = 0.0                    # (no VS screen: this is still the party screen)
-                    log(f"battle: waiting - screen is {kind} ({BN.reads(lines, 90)})")
-                    if look["n"] == 2:
+                    seen_text = BN.reads_private(lines, 90)
+                    log(f"battle: waiting - screen is {kind} ({seen_text})")
+                    if look["n"] == 2 and BN.PRIVATE_AFTER not in seen_text:   # (no picture with the names of the trainers)
                         save_async("g_battle_wait.png", real)
                     res = BN.result_word(_result_words(real)) or BN.result_kind(lines)
                     if res and (BV.result_button(real) or BV.done_button(real)):

@@ -261,6 +261,14 @@ QString reads(const Lines& lines, int count){
     return joined.isEmpty() ? QString("nothing") : joined;
 }
 
+QString reads_private(const Lines& lines, int count){
+    const QString text = reads(lines, 100000);
+    if (!text.contains(PRIVATE_AFTER)){
+        return text.left(count);
+    }
+    return QString("BATTLE ") + PRIVATE_AFTER + "... (the other words, the names of the trainers, are left out)";
+}
+
 QStringList league_words(const QString& league){
     QStringList out;
     for (const QString& word : norm(league)){
@@ -923,6 +931,9 @@ QJsonValue answer(const QString& fn, const QJsonObject& c, const Lines& lines, b
     }
     if (fn == "reads"){
         return reads(lines, c.value("n").toInt());
+    }
+    if (fn == "reads_private"){
+        return reads_private(lines, c.value("n").toInt());
     }
     if (fn == "screen_kind"){
         return screen_kind(lines, c.value("on_map").toBool(), league, k);

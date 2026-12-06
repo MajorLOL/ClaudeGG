@@ -57,6 +57,18 @@ def reads(lines, n=150):
     return " ".join(seen)[:n] or "nothing"
 
 
+PRIVATE_AFTER = "STARTING"   # 'BATTLE STARTING...': the names of the two trainers follow it on the screen
+
+
+def reads_private(lines, n=150):
+    """reads() for a screen that can show the names of the trainers (the screen before a fight: BATTLE
+    STARTING... and both names, above and below it): only BATTLE STARTING... is said, so that no name ends up in a log."""
+    text = reads(lines, 100000)
+    if PRIVATE_AFTER not in text:
+        return text[:n]
+    return "BATTLE " + PRIVATE_AFTER + "... (the other words, the names of the trainers, are left out)"
+
+
 def _phrase(lines, phrase, th=0.8):
     """True when the words of `phrase` follow each other in one OCR line (each
     word may be misread a little)."""

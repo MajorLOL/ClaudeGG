@@ -1818,8 +1818,9 @@ Result Battle_Loop::run(){
                     if (kind == "party"){
                         versus_seen = 0.0;              //  (no VS screen: this is still the party screen)
                     }
-                    log("battle: waiting - screen is " + kind + " (" + Nav::reads(lines, 90) + ")");
-                    if (look_.n == 2){
+                    const QString seen_text = Nav::reads_private(lines, 90);
+                    log("battle: waiting - screen is " + kind + " (" + seen_text + ")");
+                    if (look_.n == 2 && !seen_text.contains(Nav::PRIVATE_AFTER)){     //  (no picture with the names of the trainers)
                         host.save_picture("g_battle_wait.png", real);
                     }
                     QString res = Nav::result_word(result_words(host, real));
