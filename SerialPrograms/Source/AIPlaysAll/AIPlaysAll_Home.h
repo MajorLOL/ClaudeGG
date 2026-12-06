@@ -40,6 +40,7 @@ struct HomeProgram{
     QString description;
     QString tag;            //  "beta", "rough", ...; empty for a regular program.
     QString tag_meaning;
+    bool runs = true;       //  false: settings ("Game Settings"), nothing to start.
 };
 
 

@@ -90,6 +90,7 @@
 #include "CommonFramework/Logging/Logger.h"
 #include "CommonFramework/VideoPipeline/Backends/VideoFrameConversion.h"
 #include "CommonFramework/VideoPipeline/Backends/QFormatAggregator.h"
+#include "CommonFramework/VideoPipeline/Backends/CameraWidgetQt6_QQuickWidget.h"
 #include "CommonFramework/VideoPipeline/VideoPipelineOptions.h"
 #include "AIPlaysAll_BoardReady.h"
 #include "AIPlaysAll_CaptureCards.h"
@@ -5909,6 +5910,13 @@ private:
         if (!best.isNull()){
             m_camera->setCameraFormat(best);
         }
+        //  The rate it was opened with: a card that sends more (the HD60 X
+        //  sends 120 a second when opened at 60) has the extra frames left
+        //  out, as for a program (surplus_frame(), PR #361). Before, this page
+        //  took all 120: twice the work, and the run health said "normal 120
+        //  fps" with "At most 60 fps" on.
+        m_open_fps = best.isNull() ? 0 : (size_t)std::lround(best.maxFrameRate());
+        m_kept_time = -1;
         //  And what to tell about the card (the button "i" on the picture).
         m_advice = capture_advice(device.description(), capture_modes(device));
         m_has_advice = true;
@@ -5926,6 +5934,9 @@ private:
     }
 
     void on_frame(const QVideoFrame& frame){
+        if (CameraQt6_QQuickWidget::surplus_frame(m_kept_time, frame.startTime(), m_open_fps)){
+            return;
+        }
         //  (OBS may look at it too: the card is open only here.)
         CardFeed::offer(frame);
         //  The frames a second of the run health (AIPlaysAll_RunHealth.h).
@@ -6075,6 +6086,8 @@ private:
     bool m_has_picture = false;
     quint64 m_picture_serial = 0;
     int m_window_frames = 0;
+    size_t m_open_fps = 0;      //  0: not known, every frame is kept
+    qint64 m_kept_time = -1;
     double m_since_fps = 0;
     double m_since_devices = 0;
     double m_last_frame = -10;
@@ -6880,6 +6893,13 @@ private:
         }
         flush_options();
         if (canvas.app_mode()){
+            //  Settings ("Game Settings"): nothing to start. Their options are
+            //  on this page and kept as they change. Before, Start opened them
+            //  out of sight as if they ran: the page let go of the capture
+            //  card (no picture, OBS too), and 12 s later closed them again.
+            if (!program->runs){
+                return;
+            }
             //  The main window's screen: the program runs here, on this page.
             run_here(canvas);
             return;
@@ -9298,10 +9318,15 @@ private:
         //  Start, or Stop while the program runs here.
         const QString start_text = m_run == RunState::NONE ? T("Start") : T("Stop");
         const double start_w = button_width(start_text, ButtonKind::PRIMARY);
-        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 : m_run == RunState::RUNNING;
+        const HomeProgram* chosen = selected_program();
+        const bool settings_only = chosen != nullptr && !chosen->runs && m_canvas->app_mode();
+        const bool can_press = m_run == RunState::NONE ? m_selected >= 0 && !settings_only : m_run == RunState::RUNNING;
         const QFont hint = ui_font(21, 500);
         const double room = 1780 - start_w - 40 - x;
         QString line = T("Type to search · Up/Down to choose · Enter to start");
+        if (settings_only && m_run == RunState::NONE){
+            line = T("Nothing to start here: these options are kept as you change them.");
+        }
         if (m_run != RunState::NONE){
             //  What the main window says of it ("Running Spin PokeStops 2:18").
             line = m_canvas->app_state_text().isEmpty() ? T("Running") : m_canvas->app_state_text();
@@ -19670,6 +19695,15 @@ int run_setup_test(QApplication& application, const QString& folder){
         SetupRequest request_app;
         request_app.games = test_games();
         request_app.programs = test_programs();
+        {
+            //  Settings, as "Game Settings" of a game: nothing to start.
+            HomeProgram settings;
+            settings.game = 0;
+            settings.name = "Game Settings";
+            settings.description = "The settings of the programs of this game.";
+            settings.runs = false;
+            request_app.programs.push_back(settings);
+        }
         request_app.build = "AIPlaysAll test build";
         Canvas window_screen(request_app, true, nullptr, &actions);
         screen = &window_screen;
@@ -19777,6 +19811,21 @@ int run_setup_test(QApplication& application, const QString& folder){
         checker.check(record.closed == 1 && content.isNull() && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
             "when it has stopped, it is closed again (the options count for the next start)");
         checker.check(window_screen.page_name() == "programs" && window_screen.hit_enabled("all"), "and the page is as it was");
+
+        //  Settings ("Game Settings"): nothing to start. Start, Enter and a
+        //  double-click leave them on the page: before, they were opened out
+        //  of sight, the page let go of the capture card, and 12 s later they
+        //  were closed again (Dennis, build 0.3.0.15).
+        window_screen.click("prog:9");
+        window_screen.wait(0.2);
+        checker.check(window_screen.page_state().startsWith("selected=Game Settings;") && !window_screen.hit_enabled("start"),
+            "settings can be picked, and Start is off for them");
+        window_screen.click("start");
+        window_screen.press_key(Qt::Key_Return);
+        window_screen.double_click("prog:9");
+        window_screen.wait(0.6);
+        checker.check(record.opened == 1 && record.started == 1 && !window_screen.hosting() && window_screen.page_state().contains(";run=none;"),
+            "and nothing opens them out of sight (the page keeps the card)");
 
         //  No "Open its page" on the programs (removed: the program runs there).
         checker.check(!window_screen.has_hit("program-page"), "no 'Open its page' on the programs");

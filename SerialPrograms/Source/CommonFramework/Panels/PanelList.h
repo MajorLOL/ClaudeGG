@@ -44,6 +44,7 @@ public:
         std::string description;
         std::string tag;            //  "beta", "rough", ...; empty for a regular program.
         std::string tag_meaning;
+        bool runs = true;           //  AIPlaysAll: false for settings, which have no Start.
     };
     std::vector<ProgramSummary> program_summaries() const;
 

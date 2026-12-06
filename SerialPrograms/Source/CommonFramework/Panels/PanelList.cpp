@@ -7,6 +7,7 @@
 #include "Common/Cpp/Exceptions.h"
 #include "CommonFramework/Logging/Logger.h"
 #include "PanelList.h"
+#include "ProgramDescriptor.h"
 
 //#include <iostream>
 //using std::cout;
@@ -43,6 +44,7 @@ std::vector<PanelListDescriptor::ProgramSummary> PanelListDescriptor::program_su
         }
         ProgramSummary summary{section, entry.display_name, entry.descriptor->description(), std::string(), std::string()};
         summary.tag = panel_standing_tag(entry.descriptor->standing(), &summary.tag_meaning);
+        summary.runs = dynamic_cast<const ProgramDescriptor*>(entry.descriptor.get()) != nullptr;
         //  AIPlaysAll: the program in which Claude, an AI, plays has the tag
         //  "AI Play" (in Claude's orange in the list) instead of its standing.
         if (entry.display_name == "AI Plays"){
